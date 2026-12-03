@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-03T20:52:22Z",
+  "generated_at": "2026-12-03T21:31:01Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -14,6 +14,7 @@
         ".ai/cost-optimization.md",
         ".ai/skills/<name>/SKILL.md",
         ".ai/skills/CONVENTIONS.md",
+        ".ai/skills/GITHUB.md",
         ".claude/skills",
         "01. Discovery",
         "02. Architecture",
@@ -39,8 +40,7 @@
         "Epic",
         "Governance",
         "HALT IMMEDIATELY",
-        "INDEX.json",
-        "Isolation"
+        "INDEX.json"
       ],
       "sections": [
         "Overview & Architecture",
@@ -52,7 +52,7 @@
         "6. General Agent Guardrails & Conventions",
         "7. Cost Optimization & Token Budgeting"
       ],
-      "estimated_tokens": 2527
+      "estimated_tokens": 2625
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",
