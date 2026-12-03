@@ -35,6 +35,18 @@ class BoundaryValidator(BaseAgenticValidator):
     PYTHON_APPS_IMPORT = re.compile(r"^\s*(?:from\s+apps(?:\.|\s)|import\s+apps\b)")
     JS_APPS_IMPORT = re.compile(r"^\s*(?:import\s+.*?\s+from\s+['\"]|export\s+.*?\s+from\s+['\"]|require\(['\"])(?:apps\/|@apps\/|\.\.\/.*apps\/)")
     
+    # packages/common may not import any domain. Match import syntax, not bare path strings.
+    PY_COMMON_IMPORT = re.compile(r"^\s*(?:from|import)\s+(?:apps|packages)\b")
+    JS_COMMON_IMPORT = re.compile(
+        # Statements at line start: from-clause (also closing a multi-line list) and side-effect import
+        r"(?:^\s*(?:(?:import|export)\b[^'\"]*?\bfrom|\}\s*from|import)\s*"
+        # require() and dynamic import() anywhere on a line that is not a comment
+        r"|^(?!\s*(?://|/?\*)).*?\b(?:require|import)\s*\(\s*)"
+        r"['\"]@?(?:apps|packages)/"
+    )
+    # Languages without an import-aware pattern: any quoted monorepo path
+    QUOTED_DOMAIN_PATH = re.compile(r"['\"]@?(?:apps|packages)/")
+
     # Deep internal package import patterns
     JS_DEEP_IMPORT = re.compile(r"(?:import\s+.*?\s+from\s+|require\()\s*['\"](?:@?packages\/)?([^/]+)\/src\/")
     PY_DEEP_IMPORT = re.compile(r"^\s*from\s+packages\.([^.]+)\.src\.")
@@ -111,12 +123,18 @@ class BoundaryValidator(BaseAgenticValidator):
                     continue
 
                 file_path = os.path.join(root, file)
+                if ext == ".py":
+                    pattern = self.PY_COMMON_IMPORT
+                elif ext in {".ts", ".tsx", ".js", ".jsx"}:
+                    pattern = self.JS_COMMON_IMPORT
+                else:
+                    pattern = self.QUOTED_DOMAIN_PATH
+
                 try:
                     with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
                         for line_idx, line in enumerate(f, start=1):
                             # common cannot import from other packages or apps
-                            if re.search(r"(?:from|import)\s+(?:packages|apps)\b", line) or \
-                               re.search(r"['\"](?:packages\/|@packages\/|apps\/|@apps\/)", line):
+                            if pattern.search(line):
                                 self.add_violation(
                                     file=file_path,
                                     line=line_idx,
