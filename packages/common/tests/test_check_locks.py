@@ -81,13 +81,13 @@ class CheckLocksTest(unittest.TestCase):
         self.assertEqual(payload["metadata"]["active_locks"], ["Makefile"])
 
     def test_dict_and_string_items_collide(self):
-        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("apps/web/index.ts")))
-        self.write("PLAN-B-01.md", _plan("in_progress", ['  - "apps/web/index.ts"', "  - apps/web/other.ts"]))
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("src/web/index.ts")))
+        self.write("PLAN-B-01.md", _plan("in_progress", ['  - "src/web/index.ts"', "  - src/web/other.ts"]))
         code, payload = self.run_check()
         self.assertEqual(code, 1)
-        self.assertEqual([v["file"] for v in payload["violations"]], ["apps/web/index.ts"])
+        self.assertEqual([v["file"] for v in payload["violations"]], ["src/web/index.ts"])
         self.assertEqual(
-            payload["metadata"]["active_locks"], ["apps/web/index.ts", "apps/web/other.ts"]
+            payload["metadata"]["active_locks"], ["src/web/index.ts", "src/web/other.ts"]
         )
 
     def test_malformed_frontmatter_is_violation(self):
