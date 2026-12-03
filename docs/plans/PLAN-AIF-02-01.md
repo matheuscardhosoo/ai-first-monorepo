@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-02-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/2"
 epic_id: "AIF-02"
 spec_id: "AIF-02"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-5-5"
 created_at: "2026-12-03T21:35:00Z"
 locked_files:
@@ -139,3 +139,4 @@ make clean
 - 2026-12-03T21:35Z · implement-issue · plan · Plan and locks written. Found: locally installed ruff reports 16 errors per Python domain and mypy 3 in agent-evals; CI has neither tool. · next: human decides how lint/type-check treat unconfigured tools.
 - 2026-12-03T22:10Z · implement-issue · step 8 · Human chose opt-in lint/type-check by config, and asked to fix the ruff/mypy errors in a separate commit. Locks extended. · next: fix errors, add tool config.
 - 2026-12-03T22:20Z · implement-issue · step 8 · Fixed 32 ruff errors (autofix, renamed `l`, `noqa: E402` after sys.path setup) and 3 mypy errors (`mypy_path`). Added `[tool.ruff]`/`[tool.mypy]`. CI installs pinned ruff 0.12.0, mypy 1.17.1, pytest 8.4.2. · next: acceptance criteria.
+- 2026-12-03T22:40Z · implement-issue · acceptance · `make verify` exit 0. Mutation in test_engine.py → `make test` FAIL names packages/context-router. Two temp plans → check-locks.py exit 1 with 1 violation. Note: through `make`, a failed recipe exits 2 (GNU make), not 1. Lock test data now avoids `apps/` strings (check-boundaries flags string literals). Locks released. · next: push, open PR, prove CI green and red.
