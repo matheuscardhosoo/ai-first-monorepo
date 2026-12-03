@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-11-07T01:40:57Z",
+  "generated_at": "2026-12-03T20:52:22Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -12,22 +12,18 @@
       "summary": "Welcome to the AI-First Monorepo Builder Pipeline. You are operating as an autonomous software engineering agent inside an AI-native monorepo. This document is the Canonical Source of Truth (SOT) for all AI tools (Google Gemini Antigravity,...",
       "keywords": [
         ".ai/cost-optimization.md",
-        ".ai/skills/",
-        "01-business-discovery.md",
+        ".ai/skills/<name>/SKILL.md",
+        ".ai/skills/CONVENTIONS.md",
+        ".claude/skills",
         "01. Discovery",
-        "02-technical-design.md",
         "02. Architecture",
-        "03-development-execution.md",
         "03. Execution",
-        "04-test-validation.md",
         "04. Testing",
-        "05-code-review-governance.md",
         "05. Governance",
-        "06-maintenance-observability.md",
         "06. Maintenance",
-        "07-continuous-evaluator.md",
         "07. Evaluation",
         "4. **Collision Rule:** If",
+        "@B-...",
         "AI-First Monorepo Builder Pipeline",
         "Anti-Flailing Circuit Breaker:",
         "Architecture",
@@ -39,20 +35,24 @@
         "Discovery",
         "Distributed Context Artifacts:",
         "Encapsulation:",
+        "Entry points",
+        "Epic",
         "Governance",
-        "HALT IMMEDIATELY"
+        "HALT IMMEDIATELY",
+        "INDEX.json",
+        "Isolation"
       ],
       "sections": [
         "Overview & Architecture",
         "1. Core Architecture & Monorepo Topology",
         "2. The Dual-Grilling SDLC State Machine",
-        "3. The 7 Chronological Agent Skills",
+        "3. Agent Skills",
         "4. Multi-Agent Concurrency & File Lock Engine",
         "5. Polyglot Command Interface",
         "6. General Agent Guardrails & Conventions",
         "7. Cost Optimization & Token Budgeting"
       ],
-      "estimated_tokens": 2433
+      "estimated_tokens": 2527
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",

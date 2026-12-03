@@ -1,0 +1,14 @@
+00-tracking.md	[Roadmap] AI-first hardening — lessons from colbymchenry/codegraph	roadmap,ai-first
+01-issue-protocol.md	AIF-01: Agent-executable issue protocol (issue form + implement-issue skill)	ai-first,agent-dx,size:S
+02-real-gates.md	AIF-02: Make quality gates actually fail (Makefile, check-locks, boundaries, CI)	ai-first,bug,quality-gates,size:M
+03-single-source-instructions.md	AIF-03: Single source of truth for agent instructions (thin per-tool wrappers + drift check)	ai-first,token-cost,agent-dx,size:S
+04-slim-agents-md.md	AIF-04: Slim root AGENTS.md under an explicit token budget (+ budget check)	ai-first,token-cost,size:M
+05-native-skills.md	AIF-05: Convert skills and personas to native formats (Agent Skills + Claude Code subagents)	ai-first,agent-dx,token-cost,size:M
+06-mcp-wiring.md	AIF-06: Real MCP wiring — generate per-agent configs from one source, lean default server set	ai-first,agent-dx,token-cost,size:M
+07-router-hygiene.md	AIF-07: context-router response hygiene — no duplicated governance, fewer tools, success-shaped guidance	ai-first,token-cost,context-router,size:M
+08-adopt-codegraph.md	AIF-08: Adopt CodeGraph as the code-intelligence layer (rules → context-router, code → codegraph)	ai-first,token-cost,code-intelligence,size:M
+09-honest-retrieval-evals.md	AIF-09: Honest retrieval evals — drop constant ROI numbers, harder dataset, golden regression gate	ai-first,evals,size:M
+10-agent-ab-harness.md	AIF-10: Real agent A/B harness (headless Claude Code, with vs without our context layers)	ai-first,evals,size:L
+11-hooks.md	AIF-11: Fix the git pre-commit hook (it never runs) and add soft Claude Code hooks	ai-first,bug,agent-dx,size:S
+12-parallel-agents-design.md	AIF-12: [Design] Parallel agents — git worktrees + a lock registry that works across branches	ai-first,design,concurrency,size:M
+13-knowledge-loop.md	AIF-13: Knowledge loop with evidence — dated rules, enforcement checks, and a changelog agents can read	ai-first,knowledge,size:S
