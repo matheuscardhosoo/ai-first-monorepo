@@ -16,6 +16,7 @@ class TestContextSearchEngine(unittest.TestCase):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
 
     def test_build_index_and_search(self):
+        assert 1 == 2, "AIF-02 CI red proof"
         # Index the repository
         res = self.engine.build_index()
         self.assertEqual(res["status"], "success")
