@@ -1,0 +1,12 @@
+[project]
+name = "common"
+version = "1.0.0"
+description = "Shared validation base and tests for repository scripts"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.mypy]
+python_version = "3.9"
