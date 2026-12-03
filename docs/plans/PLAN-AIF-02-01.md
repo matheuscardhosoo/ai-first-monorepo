@@ -88,7 +88,7 @@ locked_files:
 - [x] **Step 4:** Add `packages/common/tests/test_check_locks.py` — verify: `python3 -m unittest discover -s packages/common/tests -v`
 - [x] **Step 5:** CI runs `make verify` only; workflow named `Build & Test` — verify: `grep -n "run:" .github/workflows/agent-pr-reviewer.yml`
 - [x] **Step 6:** Healer `workflow_dispatch` only + disabled comment
-- [ ] **Step 7:** Skills: Gates section and `make verify` references — verify: `grep -c "make verify" ...`
+- [x] **Step 7:** Skills: Gates section and `make verify` references — verify: `grep -c "make verify" ...`
 
 ## 5. Rollback
 ```bash

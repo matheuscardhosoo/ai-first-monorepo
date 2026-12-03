@@ -46,7 +46,7 @@ One of: a slice row from a spec, a bug report, a trivial/simple request, a follo
 ## Acceptance criteria
 - [ ] `<command>` → <expected output or exit code>
 - [ ] Behavior @B-<epic>-<n> has a test that fails before and passes after.
-- [ ] `make verify` (or `make test`) → exit 0
+- [ ] `make verify` → exit 0
 
 ## Suggested model tier
 <small | mid | frontier> — <one reason>

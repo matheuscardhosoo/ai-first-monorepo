@@ -51,7 +51,7 @@ Rules:
 - **Circuit breaker:** max 2 fix attempts for the same failure. After the 2nd failed attempt: `git stash`, set plan `status: failed`, write the hypothesis, both attempts and the exact error into the plan, comment on the issue, and stop.
 
 ## 6. Prove the acceptance criteria
-Run every acceptance command from the issue. Then run `make verify` if it exists, else `make test`. Every item must pass. Do not weaken a test, a threshold or an assertion to pass.
+Run every acceptance command from the issue. Then run `make verify`. Every item must pass. Do not weaken a test, a threshold or an assertion to pass.
 
 ## 7. Self-review
 1. `git diff master --stat` — every file must be in `locked_files` and in scope.
@@ -60,10 +60,11 @@ Run every acceptance command from the issue. Then run `make verify` if it exists
 
 ## 8. Finish
 1. Set plan `status: completed`. Append the run journal. Commit it.
-2. Load `git-workflow` → "Sync with master", then "Push".
-3. Load `pr-lifecycle` and run it to the hand-off: PR body with proof, CI green, review comments answered.
-4. On a circuit-breaker stop (step 5), comment on the issue with the plan's failure note instead of opening a PR.
-5. Report the PR URL.
+2. Run `make verify 2>&1 | tail -n 40`. Do not push while it exits non-zero. The circuit breaker applies: max 2 fix attempts.
+3. Load `git-workflow` → "Sync with master", then "Push".
+4. Load `pr-lifecycle` and run it to the hand-off: PR body with proof, CI green, review comments answered.
+5. On a circuit-breaker stop (step 5 or 8.2), comment on the issue with the plan's failure note instead of opening a PR.
+6. Report the PR URL.
 
 ## Budget
 Max 1 issue per session. If the work is bigger than the issue says (> 2× the files in "Context to load", or a new domain), stop and ask the human to split it.
