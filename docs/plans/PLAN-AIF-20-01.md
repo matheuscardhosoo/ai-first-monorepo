@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-20-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/20"
 epic_id: "AIF-20"
 spec_id: "AIF-20"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-03T23:00:00Z"
 locked_files:
@@ -42,9 +42,9 @@ Branch: `claude/aif-20-router-test-fixture-d20d97` (stacked on `claude/aif-18-co
 | No test resolves the real repo root | command: `grep` from the issue | red before step 2 |
 
 ## 4. Steps
-- [ ] **Step 1:** Add `fixture_repo.py` — verify: import it with `python3 -c`
-- [ ] **Step 2:** Use the fixture root in both `setUp` methods — verify: `make test-domain DOMAIN=packages/context-router`
-- [ ] **Step 3:** Check the tree — verify: `git status --short` after `make test`
+- [x] **Step 1:** Add `fixture_repo.py` — verify: import it with `python3 -c`
+- [x] **Step 2:** Use the fixture root in both `setUp` methods — verify: `make test-domain DOMAIN=packages/context-router`
+- [x] **Step 3:** Check the tree — verify: `git status --short` after `make test`
 
 ## 5. Rollback
 ```bash
@@ -54,3 +54,4 @@ git checkout -- packages/context-router/tests   # and delete fixture_repo.py
 
 ## Run journal
 - 2026-12-03T23:00Z · implement-issue · plan · locks taken · next: step 1
+- 2026-12-03T23:20Z · implement-issue · steps 1-3, acceptance · 1 fix attempt: the watcher uses the default database under repo_root, empty in the fixture, so the test now indexes it first; all criteria pass; `make verify` exit 0 · next: PR, human review
