@@ -3,17 +3,20 @@ import unittest
 import tempfile
 import shutil
 from context_router.engine import ContextSearchEngine
+from fixture_repo import create_fixture_repo
 
 
 class TestContextSearchEngine(unittest.TestCase):
     def setUp(self):
-        self.repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        self.fixture = create_fixture_repo()
+        self.repo_root = self.fixture.name
         self.temp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.temp_dir, "test_context.db")
         self.engine = ContextSearchEngine(repo_root=self.repo_root, db_path=self.db_path)
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
+        self.fixture.cleanup()
 
     def test_build_index_and_search(self):
         # Index the repository
