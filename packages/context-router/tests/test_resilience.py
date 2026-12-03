@@ -5,11 +5,13 @@ import shutil
 from context_router.engine import ContextSearchEngine
 from context_router.indexer import scan_session_artifacts
 from context_router.watcher import ContextFileWatcher
+from fixture_repo import create_fixture_repo
 
 
 class TestResilienceFeatures(unittest.TestCase):
     def setUp(self):
-        self.repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        self.fixture = create_fixture_repo()
+        self.repo_root = self.fixture.name
         self.temp_dir = tempfile.mkdtemp()
         self.db_path = os.path.join(self.temp_dir, "resilience_test.db")
         self.engine = ContextSearchEngine(repo_root=self.repo_root, db_path=self.db_path)
@@ -17,6 +19,7 @@ class TestResilienceFeatures(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
+        self.fixture.cleanup()
 
     def test_always_on_root_governance(self):
         """Verify root governance is unconditionally pinned to the top of synthesized context."""
@@ -104,6 +107,8 @@ Architecture for dynamic token rotation.
 
         # Test single pass file watcher
         watcher = ContextFileWatcher(repo_root=self.repo_root, poll_interval=0.1)
+        # The watcher uses the default database under repo_root, empty in a new fixture.
+        watcher.engine.build_index()
         watcher_res = watcher.check_once()
         self.assertEqual(watcher_res["status"], "up_to_date")
 
