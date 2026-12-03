@@ -16,3 +16,9 @@ test = ["pytest>=7.0.0"]
 
 [project.scripts]
 context-router = "context_router.cli:main"
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.mypy]
+python_version = "3.9"

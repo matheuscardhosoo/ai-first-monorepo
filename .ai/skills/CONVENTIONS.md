@@ -36,6 +36,13 @@ Every multi-stage artifact (epic, spec, plan) ends with this section. Append. Ne
 - 2026-12-03T17:40Z · <skill> · <stage> · <what was done> · next: <next step or open question>
 ```
 
+## Gates
+
+1. `make verify` is the one gate. It runs every check and exits non-zero on any failure.
+2. CI runs `make verify` and nothing else. Do not put check logic in workflow YAML. Add a Makefile target instead.
+3. A new check becomes a Makefile target and a dependency of `verify` in the same PR.
+4. Never skip, disable or weaken a gate to get green. Only a human makes that change (see `GITHUB.md` → Human-only actions).
+
 ## Writing rules (Simplified Technical English style, ASD-STE100)
 
 Apply to every document, question and issue you write.

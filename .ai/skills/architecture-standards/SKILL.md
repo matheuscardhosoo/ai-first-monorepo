@@ -23,7 +23,8 @@ docs/       epics, specs, plans, ADRs, RCAs, evals, knowledge
 ## 2. Polyglot rules
 1. Each app or package owns its toolchain (`package.json`, `pyproject.toml`, `go.mod`, `Cargo.toml`).
 2. Each app or package works with the root `make lint | type-check | test | build`.
-3. Cross-service or cross-language calls use typed contracts (OpenAPI, Protocol Buffers or JSON Schema) kept in `packages/contracts` or in the spec.
+3. A new domain under `apps/` or `packages/` must have a manifest (`pyproject.toml`, `package.json`, `go.mod` or `Cargo.toml`) with test, lint and build commands. Without it, `.ai/scripts/run-domains.sh` skips the domain. Python lint and type-check run only when the domain configures them (`[tool.ruff]`, `[tool.mypy]`).
+4. Cross-service or cross-language calls use typed contracts (OpenAPI, Protocol Buffers or JSON Schema) kept in `packages/contracts` or in the spec.
 
 ## 3. Design rules
 1. **Pure core, imperative shell.** Business logic in `packages/` is deterministic and free of I/O. I/O lives at the edges.

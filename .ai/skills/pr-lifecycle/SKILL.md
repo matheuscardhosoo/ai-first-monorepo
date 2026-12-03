@@ -37,6 +37,8 @@ Closes #<n>
 Command: `gh pr create --base master --title "<ISSUE-ID>: <summary>" --body-file <tmp.md>`. Open as `--draft` if any acceptance item is still failing; say which one.
 
 ## 2. CI
+The CI workflow is named `Build & Test`. It runs `make verify` and nothing else. To reproduce a red check locally, run `make verify 2>&1 | tail -n 40`.
+
 1. `gh pr checks <n> --watch --fail-fast` (or poll `gh pr checks <n>` max 10 times, 60 s apart).
 2. For each red check, read only the failed log: `gh run view <run-id> --log-failed | tail -n 60`.
 3. Classify the failure, and write the class in the PR as a comment:

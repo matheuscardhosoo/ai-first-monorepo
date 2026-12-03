@@ -10,6 +10,7 @@ Read this before any `gh` or `git push` command. It adds to `.ai/skills/CONVENTI
 - Resolve a reviewer's review thread. The reviewer resolves it after your reply.
 - Edit or delete a comment written by someone else.
 - Change repository settings, branch protection, secrets, or workflows' permissions.
+- Skip, disable or weaken a gate (`make verify`, its dependencies, or the CI check that runs it).
 
 If a task needs one of these, stop and ask the human (CONVENTIONS → Invariant 2).
 

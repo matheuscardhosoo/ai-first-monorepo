@@ -14,11 +14,11 @@ context_router_path = os.path.join(repo_root, "packages", "context-router")
 if context_router_path not in sys.path:
     sys.path.insert(0, context_router_path)
 
-from agent_evals.datasets import BENCHMARK_INTENTS, BenchmarkItem
-from agent_evals.metrics import calculate_eval_metrics, EvalSummary
-from agent_evals.benchmark import run_ab_benchmark
-from agent_evals.gatekeeper import run_gatekeeper
-from agent_evals.runner import render_markdown_report
+from agent_evals.datasets import BENCHMARK_INTENTS  # noqa: E402
+from agent_evals.metrics import calculate_eval_metrics  # noqa: E402
+from agent_evals.benchmark import run_ab_benchmark  # noqa: E402
+from agent_evals.gatekeeper import run_gatekeeper  # noqa: E402
+from agent_evals.runner import render_markdown_report  # noqa: E402
 
 
 class TestAgentEvals(unittest.TestCase):

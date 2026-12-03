@@ -24,9 +24,9 @@ for p in (context_router_path, common_path):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from context_router.api import search_context
-from agent_evals.datasets import BENCHMARK_INTENTS
-from agentic_validator import BaseAgenticValidator
+from context_router.api import search_context  # noqa: E402
+from agent_evals.datasets import BENCHMARK_INTENTS  # noqa: E402
+from agentic_validator import BaseAgenticValidator  # noqa: E402
 
 
 class RetrievalGatekeeperValidator(BaseAgenticValidator):

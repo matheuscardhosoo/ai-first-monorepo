@@ -13,3 +13,10 @@ dependencies = []
 [project.scripts]
 agent-evals = "agent_evals.runner:main"
 agent-evals-gate = "agent_evals.gatekeeper:main"
+
+[tool.ruff]
+target-version = "py39"
+
+[tool.mypy]
+python_version = "3.9"
+mypy_path = "$MYPY_CONFIG_FILE_DIR/../context-router:$MYPY_CONFIG_FILE_DIR/../common"

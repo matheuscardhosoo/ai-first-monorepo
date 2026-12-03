@@ -1,9 +1,8 @@
+# Disabled until a real agent runner is configured (see roadmap).
 name: Agentic CI Healer
 
 on:
-  workflow_run:
-    workflows: ["AI PR Governance & Reviewer", "Build & Test"]
-    types: [completed]
+  workflow_dispatch:
 
 jobs:
   investigate-and-heal:

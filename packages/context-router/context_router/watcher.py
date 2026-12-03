@@ -6,10 +6,9 @@ Zero external library dependencies (uses Python standard library).
 """
 
 import os
-import sys
 import time
 import signal
-from typing import Dict, Any, Optional, Callable, List, Tuple
+from typing import Dict, Any, Optional, Callable
 
 from .engine import ContextSearchEngine
 from .indexer import IGNORE_DIRS

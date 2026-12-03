@@ -17,95 +17,36 @@ help: ## Display available commands
 
 .PHONY: check-locks
 check-locks: ## Audit docs/plans/ to detect active file locks and conflicts
-	@echo "Auditing active execution plans and file locks..."
-	@mkdir -p docs/plans
-	@python3 -c "import glob, yaml, sys; \
-plans = glob.glob('docs/plans/*.md'); \
-locks = {}; \
-conflicts = False; \
-for p in plans: \
-    with open(p, 'r') as f: \
-        content = f.read(); \
-        if '---' in content: \
-            try: \
-                parts = content.split('---', 2); \
-                data = yaml.safe_load(parts[1]); \
-                if data and data.get('status') == 'in_progress': \
-                    for item in data.get('locked_files', []): \
-                        path = item.get('path') if isinstance(item, dict) else item; \
-                        if path in locks: \
-                            print(f'CONFLICT: {path} is locked by both {locks[path]} and {p}'); \
-                            conflicts = True; \
-                        else: \
-                            locks[path] = p; \
-            except Exception as e: \
-                pass; \
-if conflicts: sys.exit(1); \
-print(f'Lock check completed: {len(locks)} active file locks, no conflicts detected.')" 2>/dev/null || echo "Lock check script completed."
+	@python3 .ai/scripts/check-locks.py
+
+.PHONY: check-boundaries
+check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
+	@python3 .ai/scripts/check-boundaries.py
 
 .PHONY: lint
 lint: ## Run linting across all domains (polyglot dispatch)
-	@echo "Running lint across all apps and packages..."
-	@for d in apps/* packages/*; do \
-		if [ -d "$$d" ]; then \
-			if [ -f "$$d/package.json" ]; then (cd "$$d" && npm run lint 2>/dev/null || true); fi; \
-			if [ -f "$$d/Makefile" ]; then $(MAKE) -C "$$d" lint 2>/dev/null || true; fi; \
-			if [ -f "$$d/pyproject.toml" ] || [ -f "$$d/requirements.txt" ]; then (cd "$$d" && ruff check . 2>/dev/null || flake8 2>/dev/null || true); fi; \
-			if [ -f "$$d/go.mod" ]; then (cd "$$d" && golangci-lint run 2>/dev/null || true); fi; \
-			if [ -f "$$d/Cargo.toml" ]; then (cd "$$d" && cargo clippy 2>/dev/null || true); fi; \
-		fi; \
-	done
-	@echo "Linting complete."
+	@.ai/scripts/run-domains.sh lint
 
 .PHONY: type-check
 type-check: ## Run type checking across all domains
-	@echo "Running type checking across all apps and packages..."
-	@for d in apps/* packages/*; do \
-		if [ -d "$$d" ]; then \
-			if [ -f "$$d/tsconfig.json" ]; then (cd "$$d" && npx tsc --noEmit 2>/dev/null || true); fi; \
-			if [ -f "$$d/pyproject.toml" ] || [ -f "$$d/mypy.ini" ]; then (cd "$$d" && mypy . 2>/dev/null || true); fi; \
-		fi; \
-	done
-	@echo "Type check complete."
+	@.ai/scripts/run-domains.sh type-check
 
 .PHONY: test
 test: ## Run test suites across all domains
-	@echo "Running test suites across monorepo..."
-	@for d in apps/* packages/*; do \
-		if [ -d "$$d" ]; then \
-			echo "Testing $$d..."; \
-			if [ -f "$$d/package.json" ]; then (cd "$$d" && npm test 2>/dev/null || true); fi; \
-			if [ -f "$$d/Makefile" ]; then $(MAKE) -C "$$d" test 2>/dev/null || true; fi; \
-			if [ -f "$$d/pytest.ini" ] || [ -f "$$d/pyproject.toml" ] || [ -f "$$d/requirements.txt" ]; then (cd "$$d" && (pytest 2>/dev/null || python3 -m unittest discover -s tests 2>/dev/null || python3 -m unittest discover 2>/dev/null || python -m unittest 2>/dev/null || true)); fi; \
-			if [ -f "$$d/go.mod" ]; then (cd "$$d" && go test ./... 2>/dev/null || true); fi; \
-			if [ -f "$$d/Cargo.toml" ]; then (cd "$$d" && cargo test 2>/dev/null || true); fi; \
-		fi; \
-	done
-	@echo "Tests complete."
+	@.ai/scripts/run-domains.sh test
 
 .PHONY: test-domain
 test-domain: ## Run test suite for a specific domain (usage: make test-domain DOMAIN=packages/auth)
 	@if [ -z "$(DOMAIN)" ]; then echo "Error: DOMAIN variable not set. E.g. make test-domain DOMAIN=packages/auth"; exit 1; fi
-	@echo "Testing $(DOMAIN)..."
-	@if [ -f "$(DOMAIN)/package.json" ]; then (cd "$(DOMAIN)" && npm test); \
-	elif [ -f "$(DOMAIN)/Makefile" ]; then $(MAKE) -C "$(DOMAIN)" test; \
-	elif [ -f "$(DOMAIN)/go.mod" ]; then (cd "$(DOMAIN)" && go test ./...); \
-	elif [ -f "$(DOMAIN)/Cargo.toml" ]; then (cd "$(DOMAIN)" && cargo test); \
-	elif [ -f "$(DOMAIN)/pyproject.toml" ] || [ -f "$(DOMAIN)/requirements.txt" ]; then (cd "$(DOMAIN)" && (pytest 2>/dev/null || python3 -m unittest discover -s tests 2>/dev/null || python3 -m unittest discover 2>/dev/null || python3 -m unittest 2>/dev/null || python -m unittest)); \
-	else echo "No supported test harness found in $(DOMAIN)"; fi
+	@.ai/scripts/run-domains.sh test "$(DOMAIN)"
 
 .PHONY: build
 build: ## Build all apps and packages
-	@echo "Building all apps and packages..."
-	@for d in apps/* packages/*; do \
-		if [ -d "$$d" ]; then \
-			if [ -f "$$d/package.json" ]; then (cd "$$d" && npm run build 2>/dev/null || true); fi; \
-			if [ -f "$$d/Makefile" ]; then $(MAKE) -C "$$d" build 2>/dev/null || true; fi; \
-			if [ -f "$$d/go.mod" ]; then (cd "$$d" && go build ./... 2>/dev/null || true); fi; \
-			if [ -f "$$d/Cargo.toml" ]; then (cd "$$d" && cargo build 2>/dev/null || true); fi; \
-		fi; \
-	done
-	@echo "Build complete."
+	@.ai/scripts/run-domains.sh build
+
+.PHONY: verify
+verify: check-locks check-boundaries lint type-check test ## Run every gate; exits non-zero on any failure
+	@echo "verify: all gates passed."
 
 .PHONY: clean
 clean: ## Clean build artifacts and caches
@@ -167,8 +108,3 @@ eval-gate: ## Run lightweight retrieval accuracy gatekeeper for pre-commit / CI
 install-hooks: ## Configure git pre-commit hook to automate index sync and eval gating
 	@git config core.hooksPath .ai/scripts || (cp .ai/scripts/pre-commit-hook.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit 2>/dev/null)
 	@echo "AI-First pre-commit hooks configured successfully."
-
-
-
-
-
