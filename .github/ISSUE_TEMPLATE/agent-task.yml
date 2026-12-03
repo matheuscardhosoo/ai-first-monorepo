@@ -1,0 +1,64 @@
+name: Agent task
+description: A self-contained task an AI agent can implement end to end. Same sections as the write-issue skill.
+title: "AIF-XX: "
+labels: ["ai-first"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: 1–2 sentences. What is true when this is done?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+      description: "Evidence: paths:lines, command output, behavior ids (@B-...), spec or epic links."
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context to load
+      description: Bullet list of the ONLY files the agent reads. Give line ranges for files over 300 lines.
+      placeholder: |
+        - `path/to/file.ts`
+        - `path/to/large-file.md` (lines 40-120)
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: "Numbered steps, max 8. Each step names its files and the command that verifies it."
+      placeholder: |
+        1. <step> — files: <paths> — verify: `<command>`
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: out_of_scope
+    attributes:
+      label: Out of scope
+      description: What not to touch. List tempting extras.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: "Checklist. Each item is a command plus the expected output or exit code."
+      placeholder: |
+        - [ ] `<command>` → <expected output or exit code>
+        - [ ] Behavior @B-<epic>-<n> has a test that fails before and passes after.
+        - [ ] `make verify` (or `make test`) → exit 0
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: Suggested model tier
+      description: Pick the smallest tier that can do the work. Give the reason in Scope or Why.
+      options:
+        - small
+        - mid
+        - frontier
