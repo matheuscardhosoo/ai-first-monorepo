@@ -8,7 +8,6 @@ import sys
 import os
 import argparse
 import json
-import time
 from typing import Optional
 
 # Ensure package roots are in sys.path
@@ -23,7 +22,7 @@ context_router_path = os.path.join(repo_root, "packages", "context-router")
 if context_router_path not in sys.path:
     sys.path.insert(0, context_router_path)
 
-from agent_evals.benchmark import run_ab_benchmark, BenchmarkRunResult
+from agent_evals.benchmark import run_ab_benchmark, BenchmarkRunResult  # noqa: E402
 
 
 def render_markdown_report(result: BenchmarkRunResult) -> str:

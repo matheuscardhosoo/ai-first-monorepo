@@ -8,7 +8,7 @@ to locate domain instructions.
 import os
 import re
 import time
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any
 
 IGNORE_DIRS = {
     ".git",

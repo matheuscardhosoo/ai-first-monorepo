@@ -14,7 +14,7 @@ parent_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if parent_dir not in sys.path:
     sys.path.insert(0, parent_dir)
 
-from context_router.api import (
+from context_router.api import (  # noqa: E402
     search_context,
     get_topological_map,
     get_domain_context,
@@ -22,7 +22,7 @@ from context_router.api import (
     sync_index,
     get_active_session_artifacts,
 )
-from context_router.watcher import ContextFileWatcher
+from context_router.watcher import ContextFileWatcher  # noqa: E402
 
 
 def main(args: Optional[list] = None):

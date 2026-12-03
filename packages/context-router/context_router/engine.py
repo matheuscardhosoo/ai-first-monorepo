@@ -21,7 +21,6 @@ from .embeddings import (
 )
 from .indexer import (
     RepositoryContextScanner,
-    ContextChunk,
     parse_agents_file,
     scan_session_artifacts,
     IGNORE_DIRS,
@@ -408,9 +407,9 @@ class ContextSearchEngine:
             if match:
                 inv_text = match.group(1).strip()
                 parsed_invariants = [
-                    re.sub(r"^\d+\.\s+", "", l).strip()
-                    for l in inv_text.splitlines()
-                    if re.match(r"^\d+\.\s+\*\*", l)
+                    re.sub(r"^\d+\.\s+", "", line).strip()
+                    for line in inv_text.splitlines()
+                    if re.match(r"^\d+\.\s+\*\*", line)
                 ]
                 if parsed_invariants:
                     invariants = parsed_invariants
@@ -581,7 +580,7 @@ class ContextSearchEngine:
 
                 excerpt = summary
                 if not excerpt or len(excerpt) < 50:
-                    clean_lines = [l for l in content.splitlines() if l.strip() and not l.startswith("#")]
+                    clean_lines = [line for line in content.splitlines() if line.strip() and not line.startswith("#")]
                     excerpt = " ".join(clean_lines[:3])[:280]
 
                 scored_candidates.append(
@@ -662,10 +661,10 @@ class ContextSearchEngine:
                 f"{idx}. **[{res['domain']}] {res['section_title']}** (Score: {res['score']})",
                 f"   - File: `{res['file_path']}`",
                 f"   - Summary: {res['summary']}",
-                f"   - Key Rules & Interfaces:",
-                f"```markdown",
+                "   - Key Rules & Interfaces:",
+                "```markdown",
                 f"{res['excerpt']}",
-                f"```",
+                "```",
                 "",
             ])
 
@@ -680,9 +679,9 @@ class ContextSearchEngine:
                     f"  - Spec Path: `{dep['file_path']}`",
                     f"  - Summary: {dep['summary']}",
                     f"  - Contracts / Primitives: `{dep['contract_section']}`",
-                    f"```markdown",
+                    "```markdown",
                     f"{dep['excerpt']}",
-                    f"```",
+                    "```",
                     "",
                 ])
 

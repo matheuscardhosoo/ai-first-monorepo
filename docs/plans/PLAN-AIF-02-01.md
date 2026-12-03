@@ -43,6 +43,42 @@ locked_files:
   - path: ".ai/skills/write-issue/SKILL.md"
     mode: "exclusive"
     acquired_at: "2026-12-03T21:35:00Z"
+  - path: "packages/context-router/pyproject.toml"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/context-router/context_router/cli.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/context-router/context_router/engine.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/context-router/context_router/mcp_server.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/context-router/context_router/watcher.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/context-router/tests/test_resilience.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/pyproject.toml"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/agent_evals/gatekeeper.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/agent_evals/raw_traversal.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/agent_evals/router_traversal.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/agent_evals/runner.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
+  - path: "packages/agent-evals/tests/test_evals.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-03T22:10:00Z"
   - path: "docs/plans/PLAN-AIF-02-01.md"
     mode: "exclusive"
     acquired_at: "2026-12-03T21:35:00Z"
@@ -64,6 +100,7 @@ locked_files:
 | `packages/common/tests/test_check_locks.py` | exclusive | Step 4: tests |
 | `.github/workflows/*.yml` (2 files) | exclusive | Steps 5–6 |
 | 6 skill files | exclusive | Step 7 |
+| `packages/context-router/**`, `packages/agent-evals/**` (12 files) | exclusive | Step 8: fix ruff/mypy errors and opt in (human request, 2026-12-03) |
 | this plan | exclusive | Run journal |
 
 ## 3. Test list
@@ -89,6 +126,7 @@ locked_files:
 - [x] **Step 5:** CI runs `make verify` only; workflow named `Build & Test` — verify: `grep -n "run:" .github/workflows/agent-pr-reviewer.yml`
 - [x] **Step 6:** Healer `workflow_dispatch` only + disabled comment
 - [x] **Step 7:** Skills: Gates section and `make verify` references — verify: `grep -c "make verify" ...`
+- [x] **Step 8 (added by human):** Fix ruff and mypy errors in context-router and agent-evals; add `[tool.ruff]`/`[tool.mypy]` so the gates run there — verify: `make lint type-check test`
 
 ## 5. Rollback
 ```bash
@@ -99,3 +137,5 @@ make clean
 
 ## Run journal
 - 2026-12-03T21:35Z · implement-issue · plan · Plan and locks written. Found: locally installed ruff reports 16 errors per Python domain and mypy 3 in agent-evals; CI has neither tool. · next: human decides how lint/type-check treat unconfigured tools.
+- 2026-12-03T22:10Z · implement-issue · step 8 · Human chose opt-in lint/type-check by config, and asked to fix the ruff/mypy errors in a separate commit. Locks extended. · next: fix errors, add tool config.
+- 2026-12-03T22:20Z · implement-issue · step 8 · Fixed 32 ruff errors (autofix, renamed `l`, `noqa: E402` after sys.path setup) and 3 mypy errors (`mypy_path`). Added `[tool.ruff]`/`[tool.mypy]`. CI installs pinned ruff 0.12.0, mypy 1.17.1, pytest 8.4.2. · next: acceptance criteria.

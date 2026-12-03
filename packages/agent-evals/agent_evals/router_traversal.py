@@ -7,7 +7,7 @@ performance metrics for A/B benchmarking.
 import sys
 import os
 import time
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 
 # Ensure context-router package is importable
 repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
@@ -15,7 +15,7 @@ context_router_path = os.path.join(repo_root, "packages", "context-router")
 if context_router_path not in sys.path:
     sys.path.insert(0, context_router_path)
 
-from context_router.api import search_context
+from context_router.api import search_context  # noqa: E402
 
 
 def evaluate_router_traversal(

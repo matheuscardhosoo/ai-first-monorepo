@@ -2,9 +2,8 @@ import os
 import unittest
 import tempfile
 import shutil
-import time
 from context_router.engine import ContextSearchEngine
-from context_router.indexer import parse_agents_file, scan_session_artifacts
+from context_router.indexer import scan_session_artifacts
 from context_router.watcher import ContextFileWatcher
 
 
