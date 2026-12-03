@@ -16,9 +16,6 @@ locked_files:
   - path: ".ai/scripts/check-locks.py"
     mode: "exclusive"
     acquired_at: "2026-12-03T21:35:00Z"
-  - path: "packages/common/tests/__init__.py"
-    mode: "exclusive"
-    acquired_at: "2026-12-03T21:35:00Z"
   - path: "packages/common/tests/test_check_locks.py"
     mode: "exclusive"
     acquired_at: "2026-12-03T21:35:00Z"
@@ -64,7 +61,7 @@ locked_files:
 | `.ai/scripts/run-domains.sh` | exclusive | Step 1: new per-domain runner |
 | `Makefile` | exclusive | Step 2: wire gates |
 | `.ai/scripts/check-locks.py` | exclusive | Step 3: stdlib parser |
-| `packages/common/tests/__init__.py`, `test_check_locks.py` | exclusive | Step 4: tests |
+| `packages/common/tests/test_check_locks.py` | exclusive | Step 4: tests |
 | `.github/workflows/*.yml` (2 files) | exclusive | Steps 5–6 |
 | 6 skill files | exclusive | Step 7 |
 | this plan | exclusive | Run journal |
@@ -75,7 +72,7 @@ locked_files:
 | Two in_progress plans lock same path → exit 1 | `packages/common/tests/test_check_locks.py :: test_collision_exits_1` | yes |
 | completed plan ignored | `... :: test_completed_plan_ignored` | yes |
 | dict and string list items | `... :: test_dict_and_string_items_collide` | yes |
-| malformed frontmatter → exit 1 | `... :: test_malformed_frontmatter_is_violation` | yes |
+| malformed frontmatter → exit 1 | `... :: test_malformed_frontmatter_is_violation`, `test_missing_frontmatter_is_violation` | yes |
 | `make verify` exit 0 on clean checkout | `make verify; echo "exit=$?"` | — |
 | Failing assertion → `make test` exit 1 naming domain | manual mutation in `test_engine.py` | yes |
 | Two temp plans → `make check-locks` JSON + exit 1 | manual temp plans | yes |
@@ -87,8 +84,8 @@ locked_files:
 ## 4. Steps
 - [x] **Step 1:** Create `.ai/scripts/run-domains.sh` — verify: `bash .ai/scripts/run-domains.sh test`
 - [x] **Step 2:** Wire Makefile targets + `verify` — verify: `make help; make verify`
-- [ ] **Step 3:** Stdlib lock parser, unparseable plan = violation — verify: `make check-locks`
-- [ ] **Step 4:** Add `packages/common/tests/test_check_locks.py` — verify: `python3 -m unittest discover -s packages/common/tests -v`
+- [x] **Step 3:** Stdlib lock parser, unparseable plan = violation — verify: `make check-locks`
+- [x] **Step 4:** Add `packages/common/tests/test_check_locks.py` — verify: `python3 -m unittest discover -s packages/common/tests -v`
 - [ ] **Step 5:** CI runs `make verify` only; workflow named `Build & Test` — verify: `grep -n "run:" .github/workflows/agent-pr-reviewer.yml`
 - [ ] **Step 6:** Healer `workflow_dispatch` only + disabled comment
 - [ ] **Step 7:** Skills: Gates section and `make verify` references — verify: `grep -c "make verify" ...`
