@@ -7,7 +7,7 @@ description: Writes a self-contained, agent-executable GitHub issue — goal, ev
 
 A good issue lets a small model finish the work with no extra context. (12-Factor Agents, factor 13: pre-fetch the context the agent will need.)
 
-Read `.ai/skills/CONVENTIONS.md` first.
+Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first.
 
 ## Inputs
 One of: a slice row from a spec, a bug report, a trivial/simple request, a follow-up from a PR.
@@ -64,5 +64,6 @@ Read the body as a new agent that knows nothing. Answer: can I start without ask
 - Title: `<ID or area>: <imperative summary>` (≤ 80 chars).
 - `gh issue create --title "<title>" --body-file <tmp.md> --label ai-first` (add a `size:S|M|L` label).
 - Do not add the `ready` label. Only a human adds it.
-- If `gh` fails, save the body to `docs/backlog/<slug>.md` and tell the human.
+- Before creating, search for duplicates: `gh issue list --search "<key words> in:title" --state all --json number,title,state`. If one exists, comment there instead.
+- If `gh` fails, use the REST fallback in GITHUB.md; if that fails too, save the body to `docs/backlog/<slug>.md` and tell the human.
 - Report the issue URL.

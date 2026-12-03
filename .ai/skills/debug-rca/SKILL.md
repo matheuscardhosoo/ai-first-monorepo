@@ -46,7 +46,7 @@ Add an entry to `docs/knowledge/lessons-learned.md`:
 If an architecture rule was broken, propose (do not apply) a change to `architecture-standards` or the domain `AGENTS.md` in the PR.
 
 ## 6. PR
-Open the PR as in `implement-issue` step 8. Title: `fix(<domain>): <summary> (INC-<id>)`. The body shows the test failing before the fix and passing after.
+For red CI, first read the failed log and classify it (`pr-lifecycle` → step 2). Open the PR with `git-workflow` and `pr-lifecycle`. Title: `fix(<domain>): <summary> (INC-<id>)`. The body shows the test failing before the fix and passing after.
 
 ## Budget
 Max 3 reproduction tries, 3 hypotheses, 2 fix attempts.

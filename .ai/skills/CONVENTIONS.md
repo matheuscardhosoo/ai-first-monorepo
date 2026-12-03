@@ -1,6 +1,7 @@
 # Skill Conventions (read once per session)
 
 Every skill in `.ai/skills/` follows these rules. A skill can add rules. A skill cannot remove them.
+Before any `gh` command or `git push`, also read `.ai/skills/GITHUB.md` (human-only actions, safety rules, commands).
 
 ## Invariants
 

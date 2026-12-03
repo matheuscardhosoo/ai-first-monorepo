@@ -80,7 +80,7 @@ flowchart TD
 
 ## 3. Agent Skills
 
-Skills live in `.ai/skills/<name>/SKILL.md` (Agent Skills format; Claude Code discovers them through the `.claude/skills` symlink). Read `.ai/skills/CONVENTIONS.md` once per session: it holds the invariants, the tiers (trivial / simple / medium / complex), the run journal and the writing rules. The tier decides the path.
+Skills live in `.ai/skills/<name>/SKILL.md` (Agent Skills format; Claude Code discovers them through the `.claude/skills` symlink). Read `.ai/skills/CONVENTIONS.md` once per session (and `.ai/skills/GITHUB.md` before any GitHub action): it holds the invariants, the tiers (trivial / simple / medium / complex), the run journal and the writing rules. The tier decides the path.
 
 **Entry points**
 
@@ -93,6 +93,10 @@ Skills live in `.ai/skills/<name>/SKILL.md` (Agent Skills format; Claude Code di
 | `debug-rca` | A bug, an incident or red CI |
 | `review-pr` | Review a PR or a diff (escalates to `review-panel`) |
 | `tech-debt-audit` | A periodic health check of one domain |
+| `triage-issues` | Groom the backlog; propose which issues get `ready` and in what order |
+| `pr-lifecycle` | Open a PR, fix red CI, answer review comments, hand the merge to a human |
+| `git-workflow` | Branch, commit, rebase, resolve conflicts, push safely |
+| `release` | Draft release notes, CHANGELOG and a draft GitHub release |
 
 **SDLC phases**
 

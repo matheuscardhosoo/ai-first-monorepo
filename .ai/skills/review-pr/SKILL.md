@@ -5,7 +5,7 @@ description: Reviews a pull request or a local diff against its issue, the locke
 
 # Review a PR
 
-Read `.ai/skills/CONVENTIONS.md` first. The review **recommends**. A human merges.
+Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. The review **recommends**. A human merges.
 
 ## Inputs
 A PR number/URL, or a local branch. Get the diff: `gh pr diff <n>` or `git diff master...HEAD`. Get the issue the PR closes, its plan in `docs/plans/`, and the linked spec/epic.
@@ -38,7 +38,7 @@ A PR number/URL, or a local branch. Get the diff: `gh pr diff <n>` or `git diff 
 |---|---|---|---|---|
 | 1 | blocker | packages/x/a.py:42 | ... | ... |
 ```
-For a PR, post it with `gh pr review <n> --comment --body-file <tmp.md>`. Do not use `--approve`: approval is a human action.
+For a PR, post it with `gh pr review <n> --comment --body-file <tmp.md>`. Use `--comment` only: agents act with the human's GitHub login, and GitHub rejects approve or request-changes on your own PR. Do not use `--approve`: approval is a human action.
 
 ## Escalate
 For a change to security, auth, the data model, or a public contract, also run `review-panel` with `mode: code`.

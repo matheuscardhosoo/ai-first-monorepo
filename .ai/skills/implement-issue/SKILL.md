@@ -5,7 +5,7 @@ description: Implements a GitHub issue end to end from its URL or number — che
 
 # Implement an issue (issue → verified PR)
 
-Read `.ai/skills/CONVENTIONS.md` first. The issue (with the `ready` label) is the approved spec for this work.
+Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. The issue (with the `ready` label) is the approved spec for this work.
 
 ## Checklist
 ```
@@ -27,7 +27,7 @@ Read `.ai/skills/CONVENTIONS.md` first. The issue (with the `ready` label) is th
 5. Read **only** the files in "Context to load". If you need another file, find it with `make search-context` or `codegraph explore` (if `.codegraph/` exists), and say why in the plan.
 
 ## 2. Branch
-`git switch master && git pull --ff-only && git switch -c <id-lowercase>-<slug>`.
+Load `git-workflow` → "Start". Branch: `<id-lowercase>-<slug>`. Comment on the issue: `Started by <agent_id> on branch <branch>.`
 
 ## 3. Plan + locks
 1. Copy `.ai/templates/03-execution-plan.md` to `docs/plans/PLAN-<id>-01.md`.
@@ -43,7 +43,7 @@ For each scope step:
 1. **Red.** Write the test. Run it: `make test-domain DOMAIN=<domain> 2>&1 | tail -n 40`. It must fail for the expected reason.
 2. **Green.** Write the minimum code to pass. Run the test again.
 3. **Refactor.** Clean up. Run `make lint` and `make type-check` for the domain.
-4. Tick the step in the plan. Commit locally: `<id>: <step summary>`.
+4. Tick the step in the plan. Commit with `git-workflow` → "Commit" (`<ID>: <step summary>`).
 
 Rules:
 - Edit only files in `locked_files`. To add a file: update the plan, rerun `make check-locks`.
@@ -59,10 +59,11 @@ Run every acceptance command from the issue. Then run `make verify` if it exists
 3. For a `size:L` issue, or a change to security, auth, data model or a public contract: load `review-panel` with `mode: code` and fix the blockers.
 
 ## 8. Finish
-1. Set plan `status: completed`. Append the run journal.
-2. Push: `git push -u origin <branch>`.
-3. `gh pr create --title "<id>: <summary>" --body-file <tmp.md>`. The body has: `Closes #<n>`; the acceptance checklist, each item with the command and the last lines of its output; "Follow-ups" (things noticed but out of scope).
-4. Report the PR URL.
+1. Set plan `status: completed`. Append the run journal. Commit it.
+2. Load `git-workflow` → "Sync with master", then "Push".
+3. Load `pr-lifecycle` and run it to the hand-off: PR body with proof, CI green, review comments answered.
+4. On a circuit-breaker stop (step 5), comment on the issue with the plan's failure note instead of opening a PR.
+5. Report the PR URL.
 
 ## Budget
 Max 1 issue per session. If the work is bigger than the issue says (> 2× the files in "Context to load", or a new domain), stop and ask the human to split it.
