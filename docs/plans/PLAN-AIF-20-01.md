@@ -55,3 +55,4 @@ git checkout -- packages/context-router/tests   # and delete fixture_repo.py
 ## Run journal
 - 2026-12-03T23:00Z · implement-issue · plan · locks taken · next: step 1
 - 2026-12-03T23:20Z · implement-issue · steps 1-3, acceptance · 1 fix attempt: the watcher uses the default database under repo_root, empty in the fixture, so the test now indexes it first; all criteria pass; `make verify` exit 0 · next: PR, human review
+- 2026-12-03T23:40Z · implement-issue · sync · PR #21 was squash-merged; rebased onto master (aea0783), approved by the orchestrator session. The force-push was denied, so the rebased commits go to a new branch, suffix -rebased · next: PR against master
