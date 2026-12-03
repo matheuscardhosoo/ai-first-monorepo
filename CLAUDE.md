@@ -23,7 +23,7 @@ This document is the **Canonical Source of Truth (SOT)** for all AI tools (Googl
 ├── INDEX.json          # Machine-readable topological map of all distributed AGENTS.md
 ├── MAP.md              # Human/agent visual routing map across domain boundaries
 └── .ai/                # Agent skills, prompt templates, and orchestration rules
-    ├── skills/         # The 7 SDLC roles and protocols
+    ├── skills/         # Agent Skills (<name>/SKILL.md) + CONVENTIONS.md
     ├── templates/      # Standardized frontmatter templates
     └── mcp/            # Model Context Protocol server configurations
 ```
@@ -78,19 +78,35 @@ flowchart TD
 
 ---
 
-## 3. The 7 Chronological Agent Skills
+## 3. Agent Skills
 
-Whenever tasked with an objective, identify its SDLC phase and activate the corresponding skill from `.ai/skills/`:
+Skills live in `.ai/skills/<name>/SKILL.md` (Agent Skills format; Claude Code discovers them through the `.claude/skills` symlink). Read `.ai/skills/CONVENTIONS.md` once per session: it holds the invariants, the tiers (trivial / simple / medium / complex), the run journal and the writing rules. The tier decides the path.
 
-| Phase                | Skill File                        | Primary Role             | Mandatory Output                 | Gate Condition            |
-| :------------------- | :-------------------------------- | :----------------------- | :------------------------------- | :------------------------ |
-| **01. Discovery**    | `01-business-discovery.md`        | Senior Product Manager   | `docs/epics/EPIC-[id].md`        | `product_approved`        |
-| **02. Architecture** | `02-technical-design.md`          | Staff Architect          | `docs/specs/SPEC-[id].md`        | `tech_approved`           |
-| **03. Execution**    | `03-development-execution.md`     | Senior Software Engineer | `docs/plans/PLAN-[id].md` + Code | `make check-locks` passes |
-| **04. Testing**      | `04-test-validation.md`           | QA Automation Engineer   | Unit, Integration, & E2E Tests   | `make test` passes        |
-| **05. Governance**   | `05-code-review-governance.md`    | Lead Governance Engineer | PR Review / Sign-off             | Locks released            |
-| **06. Maintenance**  | `06-maintenance-observability.md` | Principal SRE            | `docs/rca/INC-[id].md`           | Memory loop update        |
-| **07. Evaluation**   | `07-continuous-evaluator.md`      | Quality Architect        | `docs/evals/EVAL-[id].md`        | Human approval            |
+**Entry points**
+
+| Skill | Use when |
+| :--- | :--- |
+| `product-pipeline` | A new idea or problem → approved Epic (runs `discovery`, `shape`, `behaviors`, `review-panel`) |
+| `tech-design` | An approved Epic → Spec, ADRs and vertical slices → issues |
+| `write-issue` | A slice, bug or small request → an agent-executable GitHub issue |
+| `implement-issue` | An issue link or number → a verified PR |
+| `debug-rca` | A bug, an incident or red CI |
+| `review-pr` | Review a PR or a diff (escalates to `review-panel`) |
+| `tech-debt-audit` | A periodic health check of one domain |
+
+**SDLC phases**
+
+| Phase | Skill(s) | Mandatory output | Gate |
+| :--- | :--- | :--- | :--- |
+| **01. Discovery** | `product-pipeline` → `discovery`, `shape`, `behaviors` | `docs/epics/EPIC-[id]-[slug].md` | `product_approved` (human) |
+| **02. Architecture** | `tech-design` | `docs/specs/SPEC-[id]-[slug].md`, ADRs, issues | `tech_approved` (human) |
+| **03. Execution** | `implement-issue` | `docs/plans/PLAN-[id]-01.md` + PR | `ready` label; `make check-locks` passes |
+| **04. Testing** | `test-validation` | One test per behavior (`@B-...`) | `make test` passes |
+| **05. Governance** | `review-pr` (+ `review-panel`) | PR review | Human merge; locks released |
+| **06. Maintenance** | `debug-rca` | `docs/rca/INC-[id].md` + lesson | Reproduction test first |
+| **07. Evaluation** | `tech-debt-audit` | `docs/evals/EVAL-[date]-[domain].md` | Human approval |
+
+`architecture-standards` applies in every phase.
 
 ---
 
@@ -98,7 +114,7 @@ Whenever tasked with an objective, identify its SDLC phase and activate the corr
 
 Before modifying or creating any code in `apps/` or `packages/`:
 
-1. **Verify Approvals:** Confirm the associated Epic is `product_approved` and Spec is `tech_approved`.
+1. **Verify Approvals:** Confirm the GitHub issue has the `ready` label, or the Epic is `product_approved` and the Spec is `tech_approved`.
 2. **Register Plan:** Create `docs/plans/PLAN-[epic_id]-[seq].md` with:
    - `status: in_progress`
    - Explicit list of `locked_files`

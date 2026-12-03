@@ -13,7 +13,7 @@ approved_by: ""
 ## 1. Context & Scope
 
 This evaluation audits the code quality, architectural compliance, and AI smells within `[target_domain]` against:
-- Canonical Architecture: `.ai/skills/00-architecture-standards.md`
+- Canonical Architecture: `.ai/skills/architecture-standards/SKILL.md`
 - Active System Specs: `docs/specs/`
 - Historical ADRs: `docs/adr/`
 

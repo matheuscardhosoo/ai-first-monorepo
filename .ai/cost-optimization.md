@@ -59,7 +59,7 @@ Never use expensive frontier reasoning models for routine execution tasks that s
 Modern LLM providers (Anthropic, Google Gemini, OpenAI) offer **80% to 90% cost discounts** on cached prompt prefixes.
 
 ### Best Practices:
-1. **Static Top-of-Context:** Keep `AGENTS.md`, `.ai/skills/00-architecture-standards.md`, and skill instructions immutable and positioned at the very beginning of prompts.
+1. **Static Top-of-Context:** Keep `AGENTS.md`, `.ai/skills/architecture-standards/SKILL.md`, and skill instructions immutable and positioned at the very beginning of prompts.
 2. **Append Dynamic Context at the End:** Place user prompts, diffs, and ticket-specific content at the bottom of the prompt to avoid invalidating the cache prefix.
 3. **Long-Running Server Cache:** When using MCP servers, maintain persistent connections rather than reinitializing state on every tool call.
 

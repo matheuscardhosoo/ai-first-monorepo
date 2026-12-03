@@ -1,6 +1,6 @@
 # Execution Plans & File Locks Directory
 
-This directory is the **active registry** for multi-agent coordination. Before any agent modifies files, it registers its active file locks here using Skill 03 (`03-development-execution.md`).
+This directory is the **active registry** for multi-agent coordination. Before any agent modifies files, it registers its active file locks here using Skill 03 (`implement-issue`).
 
 ## Naming Convention
 - Files must be named `PLAN-[epic_id]-[seq].md` (e.g. `PLAN-EPIC-001-01.md`).

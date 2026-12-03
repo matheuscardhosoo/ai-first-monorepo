@@ -47,5 +47,5 @@ A dedicated test was written that reproduced the bug before fixing it:
 _To ensure AI agents never repeat this mistake across the monorepo:_
 
 - [ ] Added prevention guideline to `docs/knowledge/lessons-learned.md`.
-- [ ] If architectural drift occurred, updated `.ai/skills/00-architecture-standards.md`.
+- [ ] If architectural drift occurred, updated `.ai/skills/architecture-standards/SKILL.md`.
 - [ ] Added regression test to CI suite.

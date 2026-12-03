@@ -6,10 +6,10 @@ This directory defines specialized agent personas and configurations for multi-a
 
 | Role | Skill | Focus |
 | :--- | :--- | :--- |
-| **Product Manager** | `01-business-discovery.md` | Problem definition, anti-contamination, BDD criteria |
-| **Staff Architect** | `02-technical-design.md` | Failure modes, monorepo boundaries, interface contracts |
-| **Senior Engineer** | `03-development-execution.md` | Lock acquisition, safe implementation, TDD |
-| **QA Automation Lead** | `04-test-validation.md` | Unit test isolation, adversarial edge cases |
-| **Gatekeeper** | `05-code-review-governance.md`| Dual-alignment PR audit, security, lock release |
-| **SRE / Healer** | `06-maintenance-observability.md`| Reproduction test first, 5-Whys RCA, memory loop |
-| **Evaluator** | `07-continuous-evaluator.md` | Tech debt audit, AI smell detection, refactoring proposals |
+| **Product Manager** | `discovery` | Problem definition, anti-contamination, BDD criteria |
+| **Staff Architect** | `tech-design` | Failure modes, monorepo boundaries, interface contracts |
+| **Senior Engineer** | `implement-issue` | Lock acquisition, safe implementation, TDD |
+| **QA Automation Lead** | `test-validation` | Unit test isolation, adversarial edge cases |
+| **Gatekeeper** | `review-pr`| Dual-alignment PR audit, security, lock release |
+| **SRE / Healer** | `debug-rca`| Reproduction test first, 5-Whys RCA, memory loop |
+| **Evaluator** | `tech-debt-audit` | Tech debt audit, AI smell detection, refactoring proposals |

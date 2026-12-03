@@ -52,13 +52,13 @@ Before writing code, two separate grilling and human approval moments are mandat
 
 | Phase | Skill File | Role | Mandatory Output |
 | :--- | :--- | :--- | :--- |
-| **01. Discovery** | `.ai/skills/01-business-discovery.md` | Senior Product Manager | `docs/epics/EPIC-[id].md` |
-| **02. Architecture**| `.ai/skills/02-technical-design.md` | Staff Architect | `docs/specs/SPEC-[id].md` |
-| **03. Execution** | `.ai/skills/03-development-execution.md`| Senior Engineer | `docs/plans/PLAN-[id].md` + Code |
-| **04. Testing** | `.ai/skills/04-test-validation.md` | QA Automation Lead | Unit & Integration Tests |
-| **05. Governance**| `.ai/skills/05-code-review-governance.md`| Principal Gatekeeper | PR Audit / Lock Release |
-| **06. Maintenance**| `.ai/skills/06-maintenance-observability.md`| Principal SRE | `docs/rca/INC-[id].md` |
-| **07. Evaluation**| `.ai/skills/07-continuous-evaluator.md` | Quality Architect | `docs/evals/EVAL-[id].md` |
+| **01. Discovery** | `.ai/skills/discovery/SKILL.md` | Senior Product Manager | `docs/epics/EPIC-[id].md` |
+| **02. Architecture**| `.ai/skills/tech-design/SKILL.md` | Staff Architect | `docs/specs/SPEC-[id].md` |
+| **03. Execution** | `.ai/skills/implement-issue/SKILL.md`| Senior Engineer | `docs/plans/PLAN-[id].md` + Code |
+| **04. Testing** | `.ai/skills/test-validation/SKILL.md` | QA Automation Lead | Unit & Integration Tests |
+| **05. Governance**| `.ai/skills/review-pr/SKILL.md`| Principal Gatekeeper | PR Audit / Lock Release |
+| **06. Maintenance**| `.ai/skills/debug-rca/SKILL.md`| Principal SRE | `docs/rca/INC-[id].md` |
+| **07. Evaluation**| `.ai/skills/tech-debt-audit/SKILL.md` | Quality Architect | `docs/evals/EVAL-[id].md` |
 
 ---
 

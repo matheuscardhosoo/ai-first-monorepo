@@ -5,7 +5,7 @@
 ## Quick Reference for Gemini Antigravity
 
 - **Master Specification:** [AGENTS.md](./AGENTS.md)
-- **Architecture Standards:** [.ai/skills/00-architecture-standards.md](./.ai/skills/00-architecture-standards.md)
+- **Architecture Standards:** [.ai/skills/architecture-standards/SKILL.md](./.ai/skills/architecture-standards/SKILL.md)
 - **Living Registries:**
   - Epics: `docs/epics/`
   - System Specs: `docs/specs/`

@@ -1,6 +1,6 @@
 # System Design Specifications Directory
 
-This directory stores hardened architectural and technical designs produced via Skill 02 (`02-technical-design.md`).
+This directory stores hardened architectural and technical designs produced via Skill 02 (`tech-design`).
 
 ## Naming Convention
 - Files must be named `SPEC-[epic_id]-[domain].md` (e.g. `SPEC-EPIC-001-auth.md`).

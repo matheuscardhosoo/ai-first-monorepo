@@ -2,81 +2,120 @@
 epic_id: "EPIC-[000]"
 title: "[Epic Title]"
 status: "draft" # draft | product_grilling | product_approved | in_execution | completed | cancelled
-owner: "[User or Product Owner]"
-priority: "high" # low | medium | high | critical
-target_completion_date: "YYYY-MM-DD"
-affected_domains:
-  - "apps/[app-name]"
-  - "packages/[package-name]"
-dependencies: [] # List other EPIC_IDs that must be completed first
-product_approved_by: "" # Human PO GitHub handle or name
-product_approved_at: "" # Timestamp (e.g., 2026-10-25T18:00:00Z)
+tier: "medium" # medium | complex  (trivial/simple work goes straight to an issue)
+appetite: "" # small_batch (max 2 weeks / 10 agent sessions) | big_batch (max 6 weeks / 30 agent sessions)
+behaviors_locked: false
+owner: "[Product Owner]"
+priority: "medium" # low | medium | high | critical
+affected_domains: []
+dependencies: [] # other EPIC ids that must finish first
+product_approved_by: "" # set by a human only
+product_approved_at: "" # set by a human only
 ---
 
 # Epic: [Epic Title]
 
-> **ANTI-CONTAMINATION NOTICE:** This document focuses strictly on business intent, user experience, and measurable outcomes. Technical implementation details (frameworks, databases, protocols) are strictly prohibited here and belong in the System Design Spec.
+> No technical detail in this document (no frameworks, databases, protocols, file paths). Technical design goes in `docs/specs/`.
 
-## 1. Business Context & Problem Statement
+## 1. Brief  _(skill: discovery)_
 
-[Describe the user pain point or business opportunity. Why is this important right now? What happens to the business or users if we DO NOT build this?]
+### 1.1 Problem
+[Who has the problem, when, and what it costs them. What happens if we do nothing for 6 months?]
 
-## 2. Target Personas & User Journeys
+### 1.2 Evidence
+- [fact | belief] [source]
 
-- **Primary Persona:** [e.g., Enterprise Admin, End Consumer, Developer]
-- **Current Journey:** [How the user solves this today, including friction points]
-- **Proposed Journey:** [The desired future state and experience]
+### 1.3 Users and current journey
+- **Primary user:** [...]
+- **Current steps and friction:** [...]
 
-## 3. Scope Boundaries & MVP Slicing
+### 1.4 Outcome and metrics
+- **Outcome:** Users can [...] without [...].
+- **Metric:** [name] — baseline: [value | unknown — measure first] — target: [value]
 
-### In Scope (MVP)
-- [Feature A: Core requirement]
-- [Feature B: Essential edge case handling]
+### 1.5 Opportunities
+- [ ] [user need/pain] ← targeted
+- [ ] [user need/pain]
 
-### Out of Scope (Explicitly Deferred)
-- [Non-essential feature deferred to phase 2]
-- [Advanced automation deferred to future epic]
+### 1.6 Assumptions and risks
+| Assumption | If false | How to check | Cost of check |
+|---|---|---|---|
 
-## 4. Monorepo Impact Map (Domain Isolation)
+### 1.7 PR/FAQ  _(complex tier only)_
+[Press release + 5 FAQ items, or N/A — medium tier]
 
-*Identify affected workspaces and subdomains early to prevent parallel agent collisions.*
+### 1.8 Probe plan  _(complex tier only)_
+[Biggest unknown, smallest experiment, time-box — or N/A]
 
-- **Apps Affected:**
-  - `apps/[app-name]`
-- **Packages Affected:**
-  - `packages/[package-name]`
-- **New Bounded Contexts / Services:**
-  - `[e.g., packages/payments-core]`
-- **Key Files & Directories to Lock Later:**
-  - `[e.g., packages/auth/src/contracts/]`
+### Candidate solutions (parked)
+- [solution ideas raised during discovery; evaluated in Shape]
 
-## 5. Open Questions & Assumptions
+## 2. Shape  _(skill: shape)_
 
-- **Question 1:** [Open business inquiry to resolve with stakeholders]
-- **Assumption 1:** [Core premise assumed true for this version]
+### 2.1 Appetite
+[small_batch | big_batch] — [reason]
 
-## 6. Acceptance Criteria (BDD Scenarios)
+### 2.2 Shapes
+#### Shape A — [one-line idea]
+- **Breadboard:** [place → affordances → connections]
+- **Sketch:**
+  ```
+  [≤ 10 lines]
+  ```
+- **Gives up:** [...]
 
-### Scenario 1: Happy Path
-- **Given** [pre-condition, e.g., an authenticated user with an active subscription]
-- **When** [user action, e.g., they submit the transfer request]
-- **Then** [expected result, e.g., the funds are debited and a confirmation is received]
+#### Shape B — [one-line idea]
+[same structure]
 
-### Scenario 2: Error / Edge Case
-- **Given** [pre-condition, e.g., the account balance is insufficient]
-- **When** [user action, e.g., they attempt to transfer funds exceeding the balance]
-- **Then** [expected result, e.g., an actionable error message is displayed and no funds are deducted]
+### 2.3 Comparison and decision
+| Shape | Fits appetite | Solves targeted opportunity | Biggest risk | What users lose |
+|---|---|---|---|---|
 
-## 7. Definition of Done & Success Metrics
+**Chosen shape:** [A | B | C] — chosen by [human] on [date].
 
-- [ ] Metric 1: [e.g., "Checkout abandonment rate drops by 15%"]
-- [ ] Metric 2: [e.g., "End-to-end task completion time is under 45 seconds"]
-- [ ] All BDD acceptance criteria validated by end-to-end or integration tests.
-- [ ] Technical Design Spec (`docs/specs/SPEC-[epic_id].md`) created and `tech_approved`.
+### 2.4 Rabbit holes
+- [risk] → [decision: simplify | cut | spike max N hours]
 
-## 8. Product Sign-Off Gate
+### 2.5 No-gos
+- [...]
 
-_Transitioning status from `product_grilling` to `product_approved` requires explicit human review._
+## 3. Behaviors  _(skill: behaviors)_
 
-- [ ] Reviewed and approved by Product Owner: @[owner]
-- Approval Notes: [Optional human remarks]
+### 3.1 Example map
+- **Story:** As [user], I can [capability], so that [outcome].
+- **Rules:** [...]
+- **Open questions:** [must be empty, or owned and accepted]
+
+### 3.2 Scenarios
+```gherkin
+Feature: [capability]
+  Rule: [business rule]
+    @B-[000]-1
+    Scenario: [specific example]
+      Given [state]
+      When [one action]
+      Then [observable outcome]
+```
+
+## 4. Impact map
+- **Domains likely affected:** [names only, no files]
+- **Other epics or teams affected:** [...]
+
+## 5. Definition of done
+- [ ] Every scenario in section 3 passes as an automated test.
+- [ ] Metrics in 1.4 are measurable after release.
+- [ ] Spec `docs/specs/SPEC-[000]-*.md` is `tech_approved`.
+
+## 6. Review findings
+[Written by skill review-panel]
+
+## 7. Product Owner gate
+_Only a human moves `product_grilling` → `product_approved`._
+- [ ] Problem and cost of doing nothing are clear.
+- [ ] Appetite set; chosen shape fits it.
+- [ ] No-gos and rabbit holes listed.
+- [ ] Behaviors locked; no open questions.
+- [ ] Review blockers resolved or accepted in writing.
+
+## Run journal
+- [timestamp] · [skill] · [stage] · [what was done] · next: [...]
