@@ -61,6 +61,12 @@ locked_files:
   - path: "packages/common/tests/test_check_agent_docs.py"
     mode: "exclusive"
     acquired_at: "2026-12-04T10:00:00Z"
+  - path: "AGENTS.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T13:50:00Z"
+  - path: ".ai/cost-optimization.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T13:50:00Z"
 ---
 
 # Execution plan: AIF-05 native skills and subagents
@@ -105,3 +111,4 @@ make clean
 - 2026-12-04T10:40Z · implement-issue · done · checker + 7 subagents moved; all gates except pre-existing ruff lint pass · next: PR
 - 2026-12-04T13:10Z · implement-issue · review · PR 29 review: quoted/block-scalar/BOM frontmatter, agent model and name checks, implementation subagents to sonnet · next: failing tests
 - 2026-12-04T13:25Z · implement-issue · done · review fixes green (30 tests); senior-engineer and qa-engineer on sonnet · next: push
+- 2026-12-04T13:50Z · implement-issue · done · user clarified: the Sonnet floor applies only to unsupervised nightly runs; senior-engineer and qa-engineer back on haiku; AGENTS.md and cost-optimization 03/04 back to Small (undoes the AIF-04 misreading) · next: push

@@ -35,4 +35,4 @@ make install-agents                    # after cloning, or after editing .ai/mcp
 - Skills and conventions: `.ai/skills/` (`CONVENTIONS.md` first; `GITHUB.md` before any `gh` command or push). Cost rules: `.ai/cost-optimization.md`.
 
 ## Model tiers
-Frontier tier for skills 01/02/05. Mid tier for 03/04. Small tier for 07 and background subagents. See `.ai/cost-optimization.md`.
+Frontier tier for skills 01/02/05. Small tier for 03/04/07 and background subagents. Mid tier or higher for unsupervised (nightly) runs. See `.ai/cost-optimization.md`.
