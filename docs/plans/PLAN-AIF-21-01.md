@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-21-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/36"
 epic_id: "AIF-12"
 spec_id: "SPEC-AIF-12"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-implement-issue"
 created_at: "2026-12-04T14:00:00Z"
 locked_files:
@@ -92,3 +92,8 @@ git rm -q .ai/scripts/lock_registry.py .ai/scripts/lock-acquire.py .ai/scripts/l
 - 2026-12-04T14:50Z · live check · `make lock-acquire PLAN=PLAN-AIF-21-01` against GitHub created 9 refs in 3.5 s; `make check-locks` → PASS, registry ok, 0 warnings
 - 2026-12-04T14:50Z · acceptance note · the issue's `git grep -n "lock-acquire" .claude/skills/...` cannot match: `.claude/skills` is a symlink and git does not follow it. Proof uses `grep` through the symlink and `git grep` on `.ai/skills/implement-issue/SKILL.md`
 - 2026-12-04T14:55Z · completed · `make verify` passes; registry locks are released with `make lock-release` once the PR is open
+- 2026-12-04T16:10Z · review fixes · reopened for the six PR 42 review findings (forked code review, user approved all six). Registry locks taken again with `make lock-acquire`
+- 2026-12-04T16:20Z · red · 11 new or changed tests fail on the old code: `.git` segment, read writes no local ref, push timeout applied / not applied, release timeout, server rejection (API and CLI), CLI unreachable message, check-locks offline warning, ref-name lookup, malformed record. The parallel-reads test passed on the old code (timing), so the no-local-ref test pins finding 2
+- 2026-12-04T16:35Z · green · fix attempt 1 of 2 for the offline warning: git's multi-line stderr made 5 warning lines; warnings are now one line each. 108 tests pass in `packages/common`
+- 2026-12-04T16:40Z · live check · a fresh empty repo read the GitHub registry (9 locks, fetch by object id) and wrote no ref
+- 2026-12-04T16:45Z · completed · `make verify` passes; registry locks are released with `make lock-release` after the push
