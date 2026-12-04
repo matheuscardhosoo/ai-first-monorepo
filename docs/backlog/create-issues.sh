@@ -21,6 +21,7 @@ roadmap|5319e7|Index / tracking issue
 ai-first|0e8a16|AI-first hardening roadmap
 ready|1d76db|Human-approved: an agent may implement this (= Epic+Spec approved)
 bug|d73a4a|Something is broken
+needs-human|d93f0b|Agent loop stopped; a human must decide
 quality-gates|b60205|Verification and CI gates
 token-cost|fbca04|Reduces tokens / cost per agent session
 agent-dx|c5def5|How agents discover and use the repo

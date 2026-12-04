@@ -38,5 +38,10 @@ make clean
 # then set status: failed (or rolled_back) to release the locks
 ```
 
+## Review rounds
+<!-- Filled by the review-loop skill. One line per round; a resumed run reads it and continues. -->
+| Round | MRS | Verdict | Findings (id: status) |
+|---|---|---|---|
+
 ## Run journal
 - [timestamp] · [skill] · [step] · [what was done / failure + hypothesis] · next: [...]
