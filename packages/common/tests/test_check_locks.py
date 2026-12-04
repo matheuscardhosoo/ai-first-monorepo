@@ -5,8 +5,10 @@ import importlib.util
 import io
 import json
 import os
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPT = os.path.join(REPO_ROOT, ".ai", "scripts", "check-locks.py")
@@ -106,6 +108,116 @@ class CheckLocksTest(unittest.TestCase):
         self.write("README.md", "# Plans\n\nThis folder holds plans.\n")
         code, _ = self.run_check()
         self.assertEqual(code, 0)
+
+
+def _git(cwd, *args):
+    subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True)
+
+
+class RegistryCheckTest(unittest.TestCase):
+    """check-locks reads the remote-ref registry of `origin`."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        tmp = self._tmp.name
+        self.tmp = tmp
+        self.origin = os.path.join(tmp, "origin.git")
+        _git(tmp, "init", "-q", "--bare", self.origin)
+        self.root = os.path.join(tmp, "root")
+        self.other = os.path.join(tmp, "other")
+        _git(tmp, "clone", "-q", self.origin, self.root)
+        _git(tmp, "clone", "-q", self.origin, self.other)
+        self.plans = os.path.join(self.root, "docs", "plans")
+        os.makedirs(self.plans)
+        self.registry = check_locks.lock_registry
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name, content):
+        with open(os.path.join(self.plans, name), "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def run_check(self, root=None, env=None):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, env or {}, clear=False):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = check_locks.LockValidator.main(["--root", root or self.root])
+        return code, json.loads(out.getvalue()), err.getvalue()
+
+    def test_registry_conflict_is_violation(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("./packages/x/a.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual(len(payload["violations"]), 1)
+        violation = payload["violations"][0]
+        self.assertEqual(violation["file"], "./packages/x/a.py")
+        self.assertEqual(violation["rule"], "Multi-Agent Concurrency Invariant")
+        self.assertIn("PLAN-OTHER-01", violation["message"])
+        self.assertIn("fix", violation)
+
+    def test_own_registry_lock_is_not_a_conflict(self):
+        self.registry.acquire(self.root, "PLAN-MINE-01", ["packages/x/a.py"])
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["metadata"]["warnings"], [])
+        self.assertEqual(err, "")
+
+    def test_drift_is_a_warning(self):
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0)
+        self.assertEqual(len(payload["metadata"]["warnings"]), 1)
+        self.assertIn("drift", payload["metadata"]["warnings"][0])
+        self.assertIn("make lock-acquire PLAN=PLAN-MINE-01", payload["metadata"]["warnings"][0])
+        self.assertEqual(len(err.splitlines()), 1)
+
+    def test_compared_plans_counts_local_and_registry_plans(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/y/b.py"])
+        self.registry.acquire(self.root, "PLAN-MINE-01", ["packages/x/a.py"])
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["metadata"]["compared_plans"], 2)
+        self.assertEqual(payload["metadata"]["registry"], "ok")
+
+    def test_no_origin_warns_once(self):
+        _git(self.root, "remote", "remove", "origin")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["metadata"]["registry"], "skipped")
+        self.assertEqual(len(payload["metadata"]["warnings"]), 1)
+        self.assertEqual(len(err.splitlines()), 1)
+        self.assertIn("warning", err)
+
+    def test_unreachable_origin_fails_closed(self):
+        _git(self.root, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("AI_LOCKS_OFFLINE", payload["violations"][0]["fix"])
+
+    def test_offline_flag_downgrades_to_warning(self):
+        _git(self.root, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
+        self.assertEqual(code, 0)
+        self.assertEqual(payload["metadata"]["registry"], "offline")
+        self.assertEqual(len(payload["metadata"]["warnings"]), 1)
+
+    def test_local_plans_collide_on_normalized_path(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("./Makefile")))
+        self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("makefile")))
+        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
+        self.assertEqual(code, 1)
+        self.assertEqual(len(payload["violations"]), 1)
+
+    def test_invalid_path_in_active_plan_is_violation(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("../outside.py")))
+        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["violations"][0]["rule"], "Lock paths must stay inside the repository")
 
 
 if __name__ == "__main__":
