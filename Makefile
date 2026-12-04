@@ -46,6 +46,11 @@ check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usag
 	@if [ -z "$(BODY)" ]; then echo "Error: BODY variable not set. E.g. make check-pr-body BODY=/tmp/body.md"; exit 2; fi
 	@python3 .ai/scripts/check-pr-body.py "$(BODY)"
 
+.PHONY: review-score
+review-score: ## Score one review round (usage: make review-score FINDINGS=<file> [PREVIOUS=<file>] [VERIFY_FAILED=1])
+	@if [ -z "$(FINDINGS)" ]; then echo "Error: FINDINGS variable not set. E.g. make review-score FINDINGS=docs/plans/PLAN-X-01.reviews.json"; exit 2; fi
+	@python3 .ai/scripts/review-score.py "$(FINDINGS)" $(if $(PREVIOUS),--previous "$(PREVIOUS)") $(if $(VERIFY_FAILED),--verify-failed)
+
 .PHONY: check-pr-template-sync
 check-pr-template-sync: ## Check .github/pull_request_template.md is a copy of .ai/templates/06-pull-request.md
 	@python3 .ai/scripts/check-pr-body.py --check-template-sync

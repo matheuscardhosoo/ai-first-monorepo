@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-28-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/44"
 epic_id: "EPIC-003"
 spec_id: "SPEC-003"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-28"
 created_at: "2026-12-04T16:10:00Z"
 locked_files:
@@ -60,11 +60,11 @@ locked_files:
 | Unknown enum → exit 2 naming the field | `::test_unknown_severity_exits_2_naming_field` |
 
 ## 4. Steps
-- [ ] **Step 1:** Tests first — verify: tests fail (script missing)
-- [ ] **Step 2:** `.ai/scripts/review-score.py` — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 3:** Makefile `review-score` — verify: `make review-score FINDINGS=packages/common/tests/fixtures/round-example.json`
-- [ ] **Step 4:** review-pr finding fields — verify: `grep -n evidence_ref .ai/skills/review-pr/SKILL.md`
-- [ ] **Step 5:** ADR 0003 — verify: `test -f docs/adr/0003-independent-reviewer-and-readiness-score.md`
+- [x] **Step 1:** Tests first — verify: tests fail (script missing)
+- [x] **Step 2:** `.ai/scripts/review-score.py` — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 3:** Makefile `review-score` — verify: `make review-score FINDINGS=packages/common/tests/fixtures/round-example.json`
+- [x] **Step 4:** review-pr finding fields — verify: `grep -n evidence_ref .ai/skills/review-pr/SKILL.md`
+- [x] **Step 5:** ADR 0003 — verify: `test -f docs/adr/0003-independent-reviewer-and-readiness-score.md`
 
 ## 5. Design notes
 - Rule 1 (`make verify` red after the circuit breaker) is not part of the `ReviewRound` contract. The script takes it as a flag: `--verify-failed` (Makefile `VERIFY_FAILED=1`).
@@ -78,3 +78,4 @@ rm -f .ai/scripts/review-score.py packages/common/tests/test_review_score.py pac
 ```
 
 ## 7. Run journal
+- 2026-12-04 · implement-issue (batch branch `aif-ready-batch`) · steps 1–5 done; 30 tests in `test_review_score.py` failed before the script existed and pass now. Mutation check: dropping the `suspected` filter, the reopen rule or the effort-L rule each turns 1–2 tests red. Acceptance: fixture → `"mrs": 90.4`, `"verdict": "FIX"`; unknown severity → exit 2, message names `findings[0].severity`; `make verify` → all gates passed. Locks acquired with `make lock-acquire` and released at the end.
