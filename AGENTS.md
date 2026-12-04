@@ -23,7 +23,7 @@ make install-agents                    # after cloning, or after editing .ai/mcp
 3. No circular dependencies between packages.
 4. Write code, comments, docs and commit messages in English.
 5. Use strict typing at domain boundaries. No `any`, no untyped dicts.
-6. Write no code without a `product_approved` Epic and a `tech_approved` Spec, or a GitHub issue labelled `ready`.
+6. Write no code until humans sign off, in this order: the Product Owner approves the Epic (`product_approved`), then the architect approves the Spec (`tech_approved`). A GitHub issue a human labelled `ready` also counts.
 7. Before editing `apps/` or `packages/`: write `docs/plans/PLAN-*.md` with `locked_files`, then run `make check-locks`. On a collision, halt and ask a human. Set the plan to `completed` or `failed` when done.
 8. Fix a bug test-first: write the failing reproduction test before the fix.
 9. Make max 2 fix attempts on a failing test. Then stop, roll back, and ask a human.

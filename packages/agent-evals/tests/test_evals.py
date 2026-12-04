@@ -28,6 +28,7 @@ from agent_evals.benchmark import run_ab_benchmark  # noqa: E402
 from agent_evals.gatekeeper import (  # noqa: E402
     DEFAULT_THRESHOLD,
     RetrievalGatekeeperValidator,
+    accept,
     build_golden,
     find_regressions,
     run_gatekeeper,
@@ -184,6 +185,85 @@ class TestAgentEvals(unittest.TestCase):
             outs.append("\n".join(ln for ln in buf.getvalue().splitlines() if "duration" not in ln))
         self.assertEqual(outs[0], outs[1])
         self.assertEqual(build_golden(self.repo_root), build_golden(self.repo_root))
+
+    # --- PR 31 review findings -------------------------------------------------
+
+    def test_verify_runs_eval_gate(self):
+        """CI runs only `make verify`, so the golden gate must be one of its prerequisites."""
+        with open(os.path.join(self.repo_root, "Makefile"), encoding="utf-8") as f:
+            verify = next(ln for ln in f if ln.startswith("verify:"))
+        prereqs = verify.split(":", 1)[1].split("##", 1)[0].split()
+        self.assertIn("eval-gate", prereqs)
+
+    def test_positive_below_no_match_cutoff_reported(self):
+        """Positive intents that score under NO_MATCH_SCORE are counted and shown, not hidden."""
+        records = [
+            _rec("packages/auth", ["packages/auth"], "packages/auth", ["packages/auth"], NO_MATCH_SCORE + 0.05),
+            _rec("packages/database", ["packages/database"], "root", ["root"], NO_MATCH_SCORE - 0.01),
+            _rec(None, [], "root", ["root"], NO_MATCH_SCORE - 0.01),
+        ]
+        s = calculate_eval_metrics(records)
+        self.assertEqual(s.positive_below_no_match_pct, 50.0)
+        self.assertEqual(s.to_dict()["positive_below_no_match_pct"], 50.0)
+
+        class _R:
+            summary = s
+            records = []
+
+        self.assertIn("Positive intents below the no-match cutoff", render_markdown_report(_R()))
+
+    def test_gate_metric_label_says_top3(self):
+        """The gate names its metric for what it counts (top-3 hits + correct no-matches)."""
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            run_gatekeeper(repo_root=self.repo_root, threshold=1.0)
+        out = json.loads(buf.getvalue())
+        self.assertIn("top3_or_no_match_accuracy", out["metadata"])
+        self.assertNotIn("accuracy", out["metadata"])
+        msgs = [v["message"] for v in out["violations"] if v["rule"] == "Accuracy Threshold Gate"]
+        self.assertEqual(len(msgs), 1)
+        self.assertIn("Top-3 + no-match accuracy", msgs[0])
+
+    def test_gate_rejects_non_object_golden(self):
+        """A golden file that is valid JSON but not an object is a clean violation, not a crash."""
+        for bad in ([], [{"INTENT-001": {"rank": 1}}], {"INTENT-001": 3}):
+            with tempfile.TemporaryDirectory() as tmp:
+                path = os.path.join(tmp, "expected.json")
+                with open(path, "w", encoding="utf-8") as f:
+                    json.dump(bad, f)
+                buf = io.StringIO()
+                with redirect_stdout(buf):
+                    code = run_gatekeeper(repo_root=self.repo_root, golden_path=path)
+                self.assertEqual(code, 1)
+                out = json.loads(buf.getvalue())
+                self.assertTrue(
+                    any("not a JSON object" in v["message"] for v in out["violations"]), out["violations"]
+                )
+
+    def test_accept_refuses_below_threshold_without_force(self):
+        """eval-accept shows each rank change and will not freeze a run that fails the threshold."""
+        current = build_golden(self.repo_root)
+        target = sorted(current)[0]
+        stale = json.loads(json.dumps(current))
+        stale[target]["rank"] = 99
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "expected.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(stale, f)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = accept(self.repo_root, golden_path=path, threshold=1.01)
+            self.assertEqual(code, 1)
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(json.load(f), stale)
+            self.assertIn(f"{target}: rank 99 -> {current[target]['rank']}", buf.getvalue())
+
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = accept(self.repo_root, golden_path=path, threshold=1.01, force=True)
+            self.assertEqual(code, 0)
+            with open(path, encoding="utf-8") as f:
+                self.assertEqual(json.load(f), current)
 
     def test_default_threshold_in_range(self):
         self.assertGreater(DEFAULT_THRESHOLD, 0.0)

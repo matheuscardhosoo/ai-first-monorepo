@@ -11,6 +11,9 @@ from typing import Any, Dict, List, Optional
 # A best_score below this value means "the router found no matching domain".
 # 0.45 is just under the lowest best_score (0.458) of the 8 original keyword
 # intents. It was derived from the positive intents, not tuned on the negatives.
+# Harder positive intents (paraphrase, cross-domain) can score below it, so the
+# report also prints positive_below_no_match_pct: the share of real questions
+# this cutoff would wrongly call "no match".
 NO_MATCH_SCORE: float = 0.45
 
 
@@ -45,6 +48,7 @@ class EvalSummary:
         top_k_accuracy_pct: float = 0.0,
         mrr: float = 0.0,
         no_match_accuracy_pct: float = 0.0,
+        positive_below_no_match_pct: float = 0.0,
         overall_accuracy_pct: float = 0.0,
         per_category: Optional[Dict[str, Dict[str, Any]]] = None,
         avg_raw_tokens: float = 0.0,
@@ -63,6 +67,7 @@ class EvalSummary:
         self.top_k_accuracy_pct = top_k_accuracy_pct
         self.mrr = mrr
         self.no_match_accuracy_pct = no_match_accuracy_pct
+        self.positive_below_no_match_pct = positive_below_no_match_pct
         self.overall_accuracy_pct = overall_accuracy_pct
         self.per_category = per_category or {}
         self.avg_raw_tokens = avg_raw_tokens
@@ -83,6 +88,7 @@ class EvalSummary:
             "top_k_accuracy_pct": round(self.top_k_accuracy_pct, 2),
             "mrr": round(self.mrr, 4),
             "no_match_accuracy_pct": round(self.no_match_accuracy_pct, 2),
+            "positive_below_no_match_pct": round(self.positive_below_no_match_pct, 2),
             "overall_accuracy_pct": round(self.overall_accuracy_pct, 2),
             "per_category": self.per_category,
             "avg_raw_tokens": round(self.avg_raw_tokens, 1),
@@ -112,7 +118,7 @@ def calculate_eval_metrics(
     if total == 0:
         return EvalSummary()
 
-    pos = neg = top1_hits = top_k_hits = neg_hits = 0
+    pos = neg = top1_hits = top_k_hits = neg_hits = pos_below_cutoff = 0
     rr_sum = 0.0
     cats: Dict[str, Dict[str, int]] = {}
     raw_tok = router_tok = 0
@@ -132,6 +138,8 @@ def calculate_eval_metrics(
                 bucket["hits"] += 1
         else:
             pos += 1
+            if is_no_match(router.get("best_score", 0.0)):
+                pos_below_cutoff += 1
             acceptable = rec["acceptable_domains"]
             rank = rank_of_expected(expected, acceptable, router["matched_domains"])
             if router["primary_domain"] == expected or router["primary_domain"] in acceptable:
@@ -160,6 +168,7 @@ def calculate_eval_metrics(
         top_k_accuracy_pct=(top_k_hits / pos * 100.0) if pos else 0.0,
         mrr=(rr_sum / pos) if pos else 0.0,
         no_match_accuracy_pct=(neg_hits / neg * 100.0) if neg else 0.0,
+        positive_below_no_match_pct=(pos_below_cutoff / pos * 100.0) if pos else 0.0,
         overall_accuracy_pct=overall,
         per_category={
             name: {

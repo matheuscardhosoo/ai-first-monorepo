@@ -79,6 +79,8 @@ def render_markdown_report(result: BenchmarkRunResult) -> str:
         f"| Top-3 accuracy | **{s.top_k_accuracy_pct:.1f}%** |",
         f"| MRR | **{s.mrr:.3f}** |",
         f"| No-match accuracy | **{s.no_match_accuracy_pct:.1f}%** |",
+        f"| Positive intents below the no-match cutoff (would be wrongly called no-match) | "
+        f"{s.positive_below_no_match_pct:.1f}% |",
         f"| Overall accuracy (top-1 hits + correct no-matches) | **{s.overall_accuracy_pct:.1f}%** |",
         "",
         "| Category | Intents | Accuracy |",
