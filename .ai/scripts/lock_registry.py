@@ -24,7 +24,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Sequence
 
 REF_PREFIX = "refs/ai-locks/"
-CACHE_PREFIX = "refs/ai-locks-cache/"
 LEASE = timedelta(hours=4)
 NETWORK_TIMEOUT_S = 10
 MAX_NAME_LEN = 200
@@ -42,11 +41,27 @@ _DRIVE = re.compile(r"^[A-Za-z]:")
 
 
 class LockPathError(ValueError):
-    """A lock path is empty, absolute, outside the repository, or inside .git/."""
+    """A lock path is empty, absolute, outside the repository, or has a .git segment."""
 
 
-class RegistryUnavailable(RuntimeError):
-    """The remote cannot be read or written (network down, timeout, no access)."""
+class RegistryError(RuntimeError):
+    """Base class: the registry could not be read or changed."""
+
+
+class RegistryUnavailable(RegistryError):
+    """The remote cannot be reached (network down, no access, timeout)."""
+
+
+class RegistryTimeout(RegistryUnavailable):
+    """A git command against the remote ran past NETWORK_TIMEOUT_S. Its effect is unknown."""
+
+
+class PushRejected(RegistryError):
+    """The remote received the push and refused it (server rule, lost compare-and-swap)."""
+
+
+class LocalGitError(RegistryError):
+    """A git command on the local repository failed."""
 
 
 @dataclass
@@ -75,6 +90,8 @@ class LockRecord:
         return cls(**values)
 
     def describe(self) -> str:
+        if not self.plan:
+            return "an unreadable lock record"
         return (
             f"'{self.plan}' (agent {self.agent or '?'}, host {self.host or '?'}, "
             f"branch {self.branch or '?'}, lease until {self.lease_until or '?'})"
@@ -86,6 +103,11 @@ class RegistryEntry:
     ref: str
     sha: str
     record: LockRecord
+
+    @property
+    def malformed(self) -> bool:
+        """True when the commit message is not an owner record with a plan and a path."""
+        return not (self.record.plan and self.record.path)
 
 
 @dataclass
@@ -118,8 +140,8 @@ def normalize_lock_path(path: str) -> str:
         raise LockPathError("lock path names the repository root")
     if normalized == ".." or normalized.startswith("../"):
         raise LockPathError(f"lock path leaves the repository: {path!r}")
-    if normalized.split("/", 1)[0].lower() == ".git":
-        raise LockPathError(f"lock path is inside .git/: {path!r}")
+    if any(segment.lower() == ".git" for segment in normalized.split("/")):
+        raise LockPathError(f"lock path has a .git segment: {path!r}")
     return normalized
 
 
@@ -182,7 +204,7 @@ def _git(
             timeout=NETWORK_TIMEOUT_S if network else None,
         )
     except subprocess.TimeoutExpired as exc:
-        raise RegistryUnavailable(f"git {' '.join(args[:2])} timed out after {NETWORK_TIMEOUT_S} s") from exc
+        raise RegistryTimeout(f"git {args[0]} timed out after {NETWORK_TIMEOUT_S} s") from exc
 
 
 def has_remote(repo: str, remote: str = "origin") -> bool:
@@ -203,46 +225,93 @@ def _short_host() -> str:
     return socket.gethostname().split(".", 1)[0]
 
 
+def _missing_objects(repo: str, shas: Sequence[str]) -> List[str]:
+    checked = _git(repo, ["cat-file", "--batch-check"], stdin="".join(f"{sha}\n" for sha in shas))
+    if checked.returncode != 0:
+        raise LocalGitError(f"git cat-file --batch-check failed: {checked.stderr.strip()}")
+    return [line.split(" ", 1)[0] for line in checked.stdout.splitlines() if line.endswith(" missing")]
+
+
 def read_registry(repo: str, remote: str = "origin") -> Dict[str, RegistryEntry]:
-    """Fetch every lock ref of `remote`; return {ref: entry}. Raises RegistryUnavailable."""
-    fetch = _git(
-        repo,
-        ["fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head", remote,
-         f"+{REF_PREFIX}*:{CACHE_PREFIX}*"],
-        network=True,
-    )
-    if fetch.returncode != 0:
-        raise RegistryUnavailable(f"cannot read lock refs from '{remote}': {fetch.stderr.strip()}")
-    listed = _git(repo, ["for-each-ref", "--format=%(objectname) %(refname)", CACHE_PREFIX])
-    if listed.returncode != 0:
-        raise RegistryUnavailable(f"cannot list cached lock refs: {listed.stderr.strip()}")
-    pairs = [line.split(" ", 1) for line in listed.stdout.splitlines() if line.strip()]
-    entries: Dict[str, RegistryEntry] = {}
-    for sha, cache_ref in pairs:
-        shown = _git(repo, ["cat-file", "commit", sha])
-        message = shown.stdout.split("\n\n", 1)[1] if "\n\n" in shown.stdout else ""
-        ref = REF_PREFIX + cache_ref[len(CACHE_PREFIX):]
-        entries[ref] = RegistryEntry(ref=ref, sha=sha, record=LockRecord.from_message(message))
-    return entries
+    """Return {ref: entry} for every lock ref of `remote`.
+
+    Reads with `git ls-remote` and fetches only missing lock commits by object
+    id. It writes no local ref, so worktrees of one clone can read in parallel.
+    Raises RegistryUnavailable when the remote cannot be reached.
+    """
+    for attempt in (1, 2):
+        listed = _git(repo, ["ls-remote", remote, f"{REF_PREFIX}*"], network=True)
+        if listed.returncode != 0:
+            raise RegistryUnavailable(f"cannot reach '{remote}': {listed.stderr.strip()}")
+        pairs = [line.split("\t", 1) for line in listed.stdout.splitlines() if "\t" in line]
+        missing = _missing_objects(repo, [sha for sha, _ in pairs]) if pairs else []
+        if missing:
+            fetched = _git(
+                repo,
+                ["fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--no-auto-gc", remote, *missing],
+                network=True,
+            )
+            if fetched.returncode != 0:
+                if attempt == 1:
+                    continue  # A lock moved between ls-remote and fetch: list again.
+                raise RegistryUnavailable(f"cannot fetch lock records from '{remote}': {fetched.stderr.strip()}")
+        entries: Dict[str, RegistryEntry] = {}
+        for sha, ref in pairs:
+            shown = _git(repo, ["cat-file", "commit", sha])
+            if shown.returncode != 0:
+                raise LocalGitError(f"cannot read lock commit {sha} of {ref}: {shown.stderr.strip()}")
+            message = shown.stdout.split("\n\n", 1)[1] if "\n\n" in shown.stdout else ""
+            entries[ref] = RegistryEntry(ref=ref, sha=sha, record=LockRecord.from_message(message))
+        return entries
+    raise AssertionError("unreachable")
 
 
 def _record_commit(repo: str, record: LockRecord) -> str:
     tree = _git(repo, ["hash-object", "-t", "tree", "-w", "--stdin"], stdin="")
     if tree.returncode != 0:
-        raise RegistryUnavailable(f"cannot write the empty tree: {tree.stderr.strip()}")
+        raise LocalGitError(f"cannot write the empty tree: {tree.stderr.strip()}")
     commit = _git(repo, ["commit-tree", tree.stdout.strip(), "-m", record.to_message()], identity=True)
     if commit.returncode != 0:
-        raise RegistryUnavailable(f"cannot write the lock commit: {commit.stderr.strip()}")
+        raise LocalGitError(f"cannot write the lock commit: {commit.stderr.strip()}")
     return commit.stdout.strip()
 
 
 def _atomic_push(repo: str, remote: str, updates: Sequence[tuple]) -> "subprocess.CompletedProcess[str]":
     """Push (ref, new_sha_or_empty, expected_old_sha_or_empty) updates in one atomic transaction."""
-    args = ["push", "--atomic", "--porcelain", "--quiet"]
+    args = ["push", "--atomic", "--porcelain"]
     args += [f"--force-with-lease={ref}:{expected}" for ref, _, expected in updates]
     args.append(remote)
     args += [f"{new}:{ref}" for ref, new, _ in updates]
     return _git(repo, args, network=True)
+
+
+def _push_error(remote: str, pushed: "subprocess.CompletedProcess[str]") -> RegistryError:
+    """Classify a failed push: a ref status line starting with '!' means the remote refused it."""
+    reasons = sorted({
+        line.split("\t")[2].strip()
+        for line in pushed.stdout.splitlines()
+        if line.startswith("!") and line.count("\t") >= 2
+    })
+    if reasons:
+        return PushRejected(f"'{remote}' rejected the push: {'; '.join(reasons)}. {pushed.stderr.strip()}".strip())
+    return RegistryUnavailable(f"cannot reach '{remote}': {pushed.stderr.strip()}")
+
+
+def _after_timeout(repo: str, remote: str, updates: Sequence[tuple], verb: str) -> bool:
+    """After a push timed out, read the remote again. True = applied, False = not applied."""
+    try:
+        after = read_registry(repo, remote)
+    except RegistryError as exc:
+        raise RegistryTimeout(
+            f"the {verb} push timed out and '{remote}' could not be read again ({exc}). "
+            "The locks may or may not have changed: run make check-locks when origin is reachable."
+        ) from exc
+    shas = {ref: (after[ref].sha if ref in after else "") for ref, _, _ in updates}
+    if all(shas[ref] == new for ref, new, _ in updates):
+        return True
+    if all(shas[ref] == old for ref, _, old in updates):
+        return False
+    raise RegistryTimeout(f"the {verb} push timed out and only some refs changed; run make check-locks")
 
 
 # --- public operations -----------------------------------------------------
@@ -289,17 +358,24 @@ def acquire(
         updates.append((ref, _record_commit(repo, record), held.sha if held else ""))
         (result.renewed if held else result.added).append(by_key[key])
 
-    pushed = _atomic_push(repo, remote, updates)
+    try:
+        pushed = _atomic_push(repo, remote, updates)
+    except RegistryTimeout:
+        if _after_timeout(repo, remote, updates, "lock"):
+            return result
+        raise RegistryUnavailable(f"the lock push to '{remote}' timed out and was not applied") from None
     if pushed.returncode == 0:
         return result
 
-    # Rejected: another agent won a race, or the remote failed. Look again.
-    after = read_registry(repo, remote)
-    for key in sorted(by_key):
-        held = after.get(ref_for_key(key))
-        if held is not None and held.record.plan != plan:
-            raise LockConflict(by_key[key], held.record)
-    raise RegistryUnavailable(f"push to '{remote}' failed: {(pushed.stderr or pushed.stdout).strip()}")
+    # Refused or failed: another agent may have won a race. Look again.
+    error = _push_error(remote, pushed)
+    if isinstance(error, PushRejected):
+        after = read_registry(repo, remote)
+        for key in sorted(by_key):
+            held = after.get(ref_for_key(key))
+            if held is not None and held.record.plan != plan:
+                raise LockConflict(by_key[key], held.record)
+    raise error
 
 
 def release(repo: str, plan: str, *, remote: str = "origin") -> List[str]:
@@ -307,10 +383,17 @@ def release(repo: str, plan: str, *, remote: str = "origin") -> List[str]:
     owned = [entry for entry in read_registry(repo, remote).values() if entry.record.plan == plan]
     if not owned:
         return []
-    pushed = _atomic_push(repo, remote, [(entry.ref, "", entry.sha) for entry in owned])
+    updates = [(entry.ref, "", entry.sha) for entry in owned]
+    released = sorted(entry.record.path for entry in owned)
+    try:
+        pushed = _atomic_push(repo, remote, updates)
+    except RegistryTimeout:
+        if _after_timeout(repo, remote, updates, "release"):
+            return released
+        raise RegistryUnavailable(f"the release push to '{remote}' timed out and was not applied") from None
     if pushed.returncode != 0:
-        raise RegistryUnavailable(f"push to '{remote}' failed: {(pushed.stderr or pushed.stdout).strip()}")
-    return sorted(entry.record.path for entry in owned)
+        raise _push_error(remote, pushed)
+    return released
 
 
 # --- command line (lock-acquire.py / lock-release.py) -------------------------
@@ -344,14 +427,16 @@ def _read_plan(path: str):
     return paths, agent if isinstance(agent, str) else ""
 
 
-_OFFLINE_HINT = (
-    "Fail closed: no lock was changed. Retry when 'origin' is reachable. "
-    "AI_LOCKS_OFFLINE=1 lets a human skip the registry in check-locks; it does not grant locks."
-)
+_UNREACHABLE_HINT = "'origin' is unreachable. Fail closed: no lock was changed. Retry when it is reachable."
+_REJECTED_HINT = "'origin' received the push and rejected it. Ask a human to check the rules for refs/ai-locks/*."
 
 
 def cli(action: str, argv: Optional[List[str]] = None) -> int:
-    """Entry point: `acquire|release <PLAN-ID>`. Exit 0 ok, 1 conflict, 2 usage or plan error, 3 remote down."""
+    """Entry point: `acquire|release <PLAN-ID>`.
+
+    Exit 0 ok, 1 conflict, 2 usage, plan or local git error, 3 remote unreachable or
+    timed out, 4 remote rejected the push.
+    """
     args = sys.argv[1:] if argv is None else argv
     name = f"lock-{action}"
     if len(args) != 1 or not args[0].strip():
@@ -379,10 +464,20 @@ def cli(action: str, argv: Optional[List[str]] = None) -> int:
         print(f"{name}: {conflict}", file=sys.stderr)
         print(f"{name}: stop and report the holder; do not edit this path.", file=sys.stderr)
         return 1
+    except RegistryTimeout as exc:
+        print(f"{name}: {exc}", file=sys.stderr)
+        return 3
     except RegistryUnavailable as exc:
         print(f"{name}: {exc}", file=sys.stderr)
-        print(f"{name}: {_OFFLINE_HINT}", file=sys.stderr)
+        print(f"{name}: {_UNREACHABLE_HINT}", file=sys.stderr)
         return 3
+    except PushRejected as exc:
+        print(f"{name}: {exc}", file=sys.stderr)
+        print(f"{name}: {_REJECTED_HINT}", file=sys.stderr)
+        return 4
+    except LocalGitError as exc:
+        print(f"{name}: {exc}", file=sys.stderr)
+        return 2
     except (OSError, ValueError) as exc:
         print(f"{name}: {exc}", file=sys.stderr)
         return 2
