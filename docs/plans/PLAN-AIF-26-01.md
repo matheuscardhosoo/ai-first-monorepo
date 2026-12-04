@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-26-01"
 issue: "#41"
 epic_id: ""
 spec_id: "SPEC-AIF-12"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-26"
 created_at: "2026-12-04T19:03:13Z"
-last_checkpoint: ""
+last_checkpoint: "2026-12-04T19:07:49Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -50,8 +50,8 @@ locked_files:
 | `make verify` → exit 0 | `make verify` | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** `make lock-adopt` (`.ai/scripts/lock-adopt.py`, `Makefile`) — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 2:** Tests in `packages/common/tests/test_lock_registry.py` — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 1:** `make lock-adopt` (`.ai/scripts/lock-adopt.py`, `Makefile`) — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 2:** Tests in `packages/common/tests/test_lock_registry.py` — verify: `make test-domain DOMAIN=packages/common`
 
 ## 5. Rollback
 ```bash
@@ -60,3 +60,4 @@ git checkout -- .ai/scripts/lock-adopt.py Makefile packages/common/tests/test_lo
 
 ## Run journal
 - 2026-12-04T19:03:13Z · implement-issue · PLAN-AIF-26-01 · plan written, locks requested
+- 2026-12-04T19:07:49Z · implement-issue · PLAN-AIF-26-01 · tests red then green (7), 4 mutations each turn tests red; real origin dry run: 0 plans to adopt; make verify passes · locks released
