@@ -619,5 +619,77 @@ class LeaseCliTest(OriginTestCase):
         self.assertIn("holds no lock", result.stdout)
 
 
+class OverlapTest(OriginTestCase):
+    """AIF-24: directory locks, domain warnings and public-contract conflicts (SPEC-AIF-12 section 3)."""
+
+    T = "2026-12-04T10:00:00Z"
+
+    def acquire(self, repo, plan, paths):
+        return lock_registry.acquire(repo, plan, paths, clock=at(self.T))
+
+    def test_directory_lock_blocks_file_below(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/auth/"])
+        with self.assertRaises(lock_registry.LockConflict) as caught:
+            self.acquire(self.b, "PLAN-B-01", ["packages/auth/src/x.py"])
+        self.assertEqual(caught.exception.holder.plan, "PLAN-A-01")
+        self.assertEqual(self.plans_holding(), ["PLAN-A-01"])
+
+    def test_file_lock_blocks_directory_above(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/auth/src/x.py"])
+        with self.assertRaises(lock_registry.LockConflict):
+            self.acquire(self.b, "PLAN-B-01", ["Packages/Auth/"])
+
+    def test_directory_lock_matches_whole_segments(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/auth/"])
+        result = self.acquire(self.b, "PLAN-B-01", ["packages/auth-client/x.py"])
+        self.assertEqual(result.added, ["packages/auth-client/x.py"])
+        self.assertEqual(result.warnings, [])
+
+    def test_directory_flag_is_stored_in_owner_record(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/auth/", "packages/auth2/a.py"])
+        records = {e.record.path: e.record for e in lock_registry.read_registry(self.a).values()}
+        self.assertEqual(records["packages/auth"].directory, "true")
+        self.assertEqual(records["packages/auth2/a.py"].directory, "")
+
+    def test_same_domain_is_a_warning(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"])
+        result = self.acquire(self.b, "PLAN-B-01", ["packages/x/b.py"])
+        self.assertEqual(result.added, ["packages/x/b.py"])
+        self.assertEqual(len(result.warnings), 1)
+        self.assertIn("PLAN-A-01", result.warnings[0])
+        self.assertIn("packages/x", result.warnings[0])
+
+    def test_public_contract_blocks_domain(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/x/__init__.py"])
+        with self.assertRaises(lock_registry.LockConflict):
+            self.acquire(self.b, "PLAN-B-01", ["packages/x/src/y.py"])
+
+    def test_public_contract_blocks_domain_either_order(self):
+        self.acquire(self.a, "PLAN-A-01", ["apps/web/src/page.ts"])
+        with self.assertRaises(lock_registry.LockConflict):
+            self.acquire(self.b, "PLAN-B-01", ["apps/web/index.ts"])
+
+    def test_nested_contract_name_is_not_a_contract(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/x/src/__init__.py"])
+        result = self.acquire(self.b, "PLAN-B-01", ["packages/x/src/y.py"])
+        self.assertEqual(len(result.warnings), 1)
+
+    def test_expired_overlap_does_not_block(self):
+        self.acquire(self.a, "PLAN-A-01", ["packages/auth/"])
+        later = "2026-12-04T15:00:00Z"  # lease ended 14:00, grace 10 min
+        result = lock_registry.acquire(self.b, "PLAN-B-01", ["packages/auth/src/x.py"], clock=at(later))
+        self.assertEqual(result.added, ["packages/auth/src/x.py"])
+
+    def test_overlap_levels(self):
+        overlap = lock_registry.overlap
+        self.assertEqual(overlap("packages/auth", True, "packages/auth/src/x.py", False), "conflict")
+        self.assertEqual(overlap("packages/auth/src/x.py", False, "packages/auth", True), "conflict")
+        self.assertEqual(overlap("packages/auth", True, "packages/auth-client/x.py", False), "")
+        self.assertEqual(overlap("packages/x/a.py", False, "packages/x/b.py", False), "warning")
+        self.assertEqual(overlap("packages/x/api.go", False, "packages/x/b.go", False), "conflict")
+        self.assertEqual(overlap("docs/a.md", False, "docs/b.md", False), "")
+        self.assertEqual(overlap("makefile", False, "makefile", False), "conflict")
+
+
 if __name__ == "__main__":
     unittest.main()

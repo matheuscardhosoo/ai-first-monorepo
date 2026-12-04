@@ -241,11 +241,100 @@ class RegistryCheckTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(len(payload["violations"]), 1)
 
+    def test_registry_directory_lock_conflicts(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/auth/"], branch="other")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/auth/src/x.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertIn("PLAN-OTHER-01", payload["violations"][0]["message"])
+
+    def test_registry_same_domain_warns(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/b.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertTrue(any("same domain" in w and "PLAN-OTHER-01" in w for w in payload["metadata"]["warnings"]))
+
     def test_invalid_path_in_active_plan_is_violation(self):
         self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("../outside.py")))
         code, payload, _ = self.run_check()
         self.assertEqual(code, 1)
         self.assertEqual(payload["violations"][0]["rule"], "Lock paths must stay inside the repository")
+
+
+class OverlapCheckTest(unittest.TestCase):
+    """AIF-24: directory, domain and public-contract overlaps between local plans; shared-read warning."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = self._tmp.name
+        self.plans = os.path.join(self.root, "docs", "plans")
+        os.makedirs(self.plans)
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, name, content):
+        with open(os.path.join(self.plans, name), "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def run_check(self):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = check_locks.LockValidator.main(["--root", self.root])
+        return code, json.loads(out.getvalue()), err.getvalue()
+
+    def domain_warnings(self, payload):
+        return [w for w in payload["metadata"]["warnings"] if "same domain" in w]
+
+    def test_directory_covers_file(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("packages/auth/")))
+        self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("packages/auth/src/x.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["packages/auth/src/x.py"])
+        self.assertIn("PLAN-A-01", payload["violations"][0]["message"])
+
+    def test_directory_matches_whole_segments(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("packages/auth/")))
+        self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("packages/auth-client/x.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(self.domain_warnings(payload), [])
+
+    def test_same_domain_warns_and_passes(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("packages/x/b.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        warnings = self.domain_warnings(payload)
+        self.assertEqual(len(warnings), 1)
+        self.assertIn("PLAN-A-01", warnings[0])
+        self.assertIn("PLAN-B-01", warnings[0])
+        self.assertIn("same domain", err)
+
+    def test_public_contract_conflicts(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("packages/x/__init__.py")))
+        self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("packages/x/src/y.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual(len(payload["violations"]), 1)
+
+    def test_shared_read_warns(self):
+        item = ['  - path: "packages/x/a.py"', '    mode: "shared-read"']
+        self.write("PLAN-A-01.md", _plan("in_progress", item))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        shared = [w for w in payload["metadata"]["warnings"] if "shared-read" in w]
+        self.assertEqual(len(shared), 1)
+        self.assertIn("packages/x/a.py", shared[0])
+        self.assertIn("check-locks: warning:", err)
+
+    def test_exclusive_mode_comment_does_not_warn(self):
+        self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 0)
+        self.assertEqual([w for w in payload["metadata"]["warnings"] if "shared-read" in w], [])
 
 
 if __name__ == "__main__":
