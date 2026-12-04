@@ -793,6 +793,7 @@ class LockAdoptTest(OriginTestCase):
         self.write(self.a, "docs/plans/PLAN-DONE-01.md", _plan_text("PLAN-DONE-01", ["packages/z/c.py"])
                    .replace('status: "in_progress"', 'status: "completed"'))
         _commit_all(self.a, "base")
+        _git(self.a, "branch", "-M", "master")
         _git(self.a, "push", "-q", "origin", "HEAD:refs/heads/master")
         self.push_plan("feat-one", "PLAN-ONE-01", ["packages/x/a.py", "packages/x/b.py"])
         self.push_plan("feat-two", "PLAN-TWO-01", ["packages/y/"])

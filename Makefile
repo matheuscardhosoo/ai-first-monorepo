@@ -33,6 +33,10 @@ lock-release: ## Release every registry lock of a plan (usage: make lock-release
 	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-release PLAN=PLAN-AIF-21-01"; exit 2; fi
 	@python3 .ai/scripts/lock-release.py "$(PLAN)"
 
+.PHONY: lock-adopt
+lock-adopt: ## Lock every in_progress plan found on origin's branches once; never steals (usage: make lock-adopt [DRY_RUN=1])
+	@python3 .ai/scripts/lock-adopt.py $(if $(filter 1,$(DRY_RUN)),--dry-run,)
+
 .PHONY: agent-heartbeat
 agent-heartbeat: ## Renew every registry lock of a plan for 4 h (usage: make agent-heartbeat PLAN=PLAN-AIF-22-01)
 	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-heartbeat PLAN=PLAN-AIF-22-01"; exit 2; fi
