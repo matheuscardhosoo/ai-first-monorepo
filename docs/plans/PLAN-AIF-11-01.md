@@ -1,0 +1,80 @@
+---
+plan_id: "PLAN-AIF-11-01"
+issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/11"
+epic_id: "AIF-11"
+spec_id: "AIF-11"
+status: "in_progress"
+agent_id: "claude-sonnet-5-5"
+created_at: "2026-12-04T12:00:00Z"
+locked_files:
+  - path: "docs/plans/PLAN-AIF-11-01.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: ".ai/scripts/pre-commit-hook.sh"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: ".githooks/pre-commit"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: ".claude/settings.json"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: ".claude/hooks/after-edit.sh"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: "packages/common/tests/test_after_edit_hook.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: "Makefile"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: "AGENTS.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: "packages/agent-evals/README.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+  - path: "docs/specs/SPEC-002-context-router-resilience.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T12:00:00Z"
+---
+
+# Execution plan: Fix git pre-commit hook and add soft Claude Code hooks
+
+## 1. Pre-flight
+- [x] Issue has the `ready` label.
+- [ ] `make check-locks` passes.
+- [x] Stacked on aif-05 (PR #29); issue text reconciled with current repo (see journal).
+
+## 2. Locks
+| File | Mode | Why |
+|---|---|---|
+| .githooks/pre-commit | exclusive | moved from .ai/scripts/pre-commit-hook.sh, made cheap |
+| .claude/settings.json, .claude/hooks/after-edit.sh | exclusive | new soft hook |
+| packages/common/tests/test_after_edit_hook.py | exclusive | hook test |
+| Makefile, AGENTS.md | exclusive | install-hooks target and docs line |
+| packages/agent-evals/README.md, docs/specs/SPEC-002-context-router-resilience.md | exclusive | fix stale hook path |
+
+## 3. Test list
+| Acceptance item | Test (file :: name) | Mutation-checked |
+|---|---|---|
+| AGENTS.md edit exits 0, no reminder | test_after_edit_hook :: test_agents_md_edit | no |
+| locked file: no reminder | test_after_edit_hook :: test_locked_file | no |
+| unlocked file: reminder, exit 0 | test_after_edit_hook :: test_unlocked_file | no |
+| malformed input exits 0 | test_after_edit_hook :: test_malformed_input | no |
+| install-hooks, commit timing, conflicting plans | manual commands in PR | n/a |
+
+## 4. Steps
+- [ ] **Step 1:** Hook test (red) then after-edit.sh + settings.json (green)
+- [ ] **Step 2:** Move git hook to .githooks/pre-commit, make it cheap; update install-hooks
+- [ ] **Step 3:** AGENTS.md line, stale references
+- [ ] **Step 4:** Prove acceptance criteria and `make verify`
+
+## 5. Rollback
+```bash
+git stash
+make clean
+```
+
+## Run journal
+- 2026-12-04T12:00Z · implement-issue · plan · Reconciliation: check-agent-docs and check-context-budget exist (hook runs them); AGENTS.md was rewritten (Commands block now has install-agents; add install-hooks, budget 5000 B); .claude/ exists but has no settings.json; docs/plans and tests use stdlib unittest · next: write failing test
