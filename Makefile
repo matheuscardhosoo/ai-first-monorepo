@@ -55,6 +55,10 @@ review-loop-next: ## Print the next review-loop step as JSON (usage: make review
 	@if [ -z "$(STATE)" ]; then echo "Error: STATE variable not set. E.g. make review-loop-next STATE=packages/common/tests/fixtures/loop-gate-red.json"; exit 2; fi
 	@python3 .ai/scripts/review-loop-next.py --state "$(STATE)"
 
+.PHONY: review-calibration
+review-calibration: ## Write docs/evals/EVAL-<date>-review-loop.md from reactions on merged PRs (usage: make review-calibration [SINCE=YYYY-MM-DD]; needs gh; not part of verify)
+	@python3 .ai/scripts/review-calibration.py $(if $(SINCE),--since "$(SINCE)")
+
 .PHONY: review-score
 review-score: ## Score one review round (usage: make review-score FINDINGS=<file> [PREVIOUS=<file>] [VERIFY_FAILED=1])
 	@if [ -z "$(FINDINGS)" ]; then echo "Error: FINDINGS variable not set. E.g. make review-score FINDINGS=docs/plans/PLAN-X-01.reviews.json"; exit 2; fi

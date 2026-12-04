@@ -217,6 +217,17 @@ class EscapedTests(unittest.TestCase):
         pr.human_comment("Looks good", at="2026-12-01T12:00:00Z", user="bot[bot]")
         self.assertEqual(_collect([pr]).escaped, [])
 
+    def test_escaped_split_by_loop_and_pre_loop_prs(self) -> None:
+        loop = FakePR(1, ready_at="2026-12-01T10:00:00Z")
+        loop.agent_review(1)
+        loop.human_comment("Missed a case.", at="2026-12-01T12:00:00Z")
+        pre = FakePR(2, ready_at="2026-12-01T10:00:00Z")
+        pre.human_comment("Ready for human review.", at="2026-12-01T12:00:00Z")
+        report = _collect([loop, pre])
+        self.assertEqual([(e.pr, e.loop) for e in report.escaped], [(1, True), (2, False)])
+        text = rc.render(report, "2026-12-04", since=None)
+        self.assertIn("2 escaped findings (1 on PRs with an agent review loop, 1 on PRs without one)", text)
+
     def test_never_draft_pr_is_ready_at_creation(self) -> None:
         pr = FakePR(1, created_at="2026-12-01T00:00:00Z", ready_at=None)
         pr.human_comment("Bug.", at="2026-12-01T01:00:00Z")
