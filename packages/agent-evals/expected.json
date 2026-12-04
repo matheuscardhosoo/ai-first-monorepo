@@ -1,0 +1,134 @@
+{
+  "INTENT-001": {
+    "rank": 1,
+    "top1_domain": "packages/auth"
+  },
+  "INTENT-002": {
+    "rank": 1,
+    "top1_domain": "packages/database"
+  },
+  "INTENT-003": {
+    "rank": 1,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-004": {
+    "rank": 1,
+    "top1_domain": "apps/web"
+  },
+  "INTENT-005": {
+    "rank": 1,
+    "top1_domain": "packages/common"
+  },
+  "INTENT-006": {
+    "rank": 1,
+    "top1_domain": "packages/context-router"
+  },
+  "INTENT-007": {
+    "rank": 1,
+    "top1_domain": "root"
+  },
+  "INTENT-008": {
+    "rank": 1,
+    "top1_domain": "packages/agent-evals"
+  },
+  "INTENT-010": {
+    "rank": null,
+    "top1_domain": "root"
+  },
+  "INTENT-011": {
+    "rank": null,
+    "top1_domain": "root"
+  },
+  "INTENT-012": {
+    "rank": 1,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-013": {
+    "rank": null,
+    "top1_domain": "root"
+  },
+  "INTENT-014": {
+    "rank": 3,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-015": {
+    "rank": null,
+    "top1_domain": "packages/agent-evals"
+  },
+  "INTENT-016": {
+    "rank": 3,
+    "top1_domain": "packages/agent-evals"
+  },
+  "INTENT-017": {
+    "rank": 1,
+    "top1_domain": "packages/agent-evals"
+  },
+  "INTENT-018": {
+    "rank": 1,
+    "top1_domain": "packages/database"
+  },
+  "INTENT-019": {
+    "rank": 1,
+    "top1_domain": "packages/auth"
+  },
+  "INTENT-020": {
+    "rank": 3,
+    "top1_domain": "packages/context-router"
+  },
+  "INTENT-021": {
+    "rank": 1,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-022": {
+    "rank": 1,
+    "top1_domain": "packages/common"
+  },
+  "INTENT-023": {
+    "rank": 1,
+    "top1_domain": "packages/context-router"
+  },
+  "INTENT-024": {
+    "rank": 1,
+    "top1_domain": "packages/auth"
+  },
+  "INTENT-025": {
+    "rank": 1,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-026": {
+    "rank": 2,
+    "top1_domain": "packages/agent-evals"
+  },
+  "INTENT-027": {
+    "rank": 2,
+    "top1_domain": "apps/web"
+  },
+  "INTENT-028": {
+    "rank": 1,
+    "top1_domain": "root"
+  },
+  "INTENT-029": {
+    "rank": 1,
+    "top1_domain": "root"
+  },
+  "INTENT-030": {
+    "no_match": true,
+    "rank": null,
+    "top1_domain": "apps/api-gateway"
+  },
+  "INTENT-031": {
+    "no_match": true,
+    "rank": null,
+    "top1_domain": "root"
+  },
+  "INTENT-032": {
+    "no_match": true,
+    "rank": null,
+    "top1_domain": "packages/context-router"
+  },
+  "INTENT-033": {
+    "no_match": true,
+    "rank": null,
+    "top1_domain": "packages/auth"
+  }
+}

@@ -117,12 +117,16 @@ watch-context: ## Start continuous file watcher to auto-reindex AGENTS.md on cha
 	@PYTHONPATH="packages/context-router:$$PYTHONPATH" python3 packages/context-router/context_router/cli.py watch
 
 .PHONY: eval
-eval: ## Run full A/B performance benchmark (Raw Traversal vs Hybrid Router)
+eval: ## Run full benchmark (simulated raw traversal vs Hybrid Router)
 	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/runner.py
 
 .PHONY: eval-gate
-eval-gate: ## Run lightweight retrieval accuracy gatekeeper for pre-commit / CI
-	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/gatekeeper.py --threshold 0.90
+eval-gate: ## Run retrieval gate: overall threshold plus per-intent golden regression check
+	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/gatekeeper.py
+
+.PHONY: eval-accept
+eval-accept: ## Rewrite packages/agent-evals/expected.json from current results (commit with a PR note)
+	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/gatekeeper.py --accept
 
 .PHONY: install-hooks
 install-hooks: ## Enable the git pre-commit hook in .githooks (run once after cloning)

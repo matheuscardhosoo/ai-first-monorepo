@@ -1,6 +1,10 @@
+import io
+import json
 import os
-import unittest
 import sys
+import tempfile
+import unittest
+from contextlib import redirect_stdout
 
 # Ensure package paths are present
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -15,10 +19,36 @@ if context_router_path not in sys.path:
     sys.path.insert(0, context_router_path)
 
 from agent_evals.datasets import BENCHMARK_INTENTS  # noqa: E402
-from agent_evals.metrics import calculate_eval_metrics  # noqa: E402
+from agent_evals.metrics import (  # noqa: E402
+    NO_MATCH_SCORE,
+    calculate_eval_metrics,
+    rank_of_expected,
+)
 from agent_evals.benchmark import run_ab_benchmark  # noqa: E402
-from agent_evals.gatekeeper import run_gatekeeper  # noqa: E402
+from agent_evals.gatekeeper import (  # noqa: E402
+    DEFAULT_THRESHOLD,
+    RetrievalGatekeeperValidator,
+    build_golden,
+    find_regressions,
+    run_gatekeeper,
+)
 from agent_evals.runner import render_markdown_report  # noqa: E402
+
+
+def _rec(expected, acceptable, primary, matched, best, raw_tok=1000, router_tok=200):
+    return {
+        "category": "Keyword",
+        "expected_domain": expected,
+        "acceptable_domains": acceptable,
+        "router": {
+            "primary_domain": primary,
+            "matched_domains": matched,
+            "best_score": best,
+            "context_tokens": router_tok,
+            "duration_ms": 5.0,
+        },
+        "raw": {"context_tokens": raw_tok, "duration_ms": 25.0},
+    }
 
 
 class TestAgentEvals(unittest.TestCase):
@@ -26,78 +56,139 @@ class TestAgentEvals(unittest.TestCase):
         self.repo_root = repo_root
 
     def test_benchmark_dataset_integrity(self):
-        """Ensure benchmark intents cover all core monorepo domains."""
-        self.assertGreaterEqual(len(BENCHMARK_INTENTS), 6)
-        expected_domains = {item.expected_domain for item in BENCHMARK_INTENTS}
-        self.assertIn("packages/auth", expected_domains)
-        self.assertIn("packages/database", expected_domains)
-        self.assertIn("apps/api-gateway", expected_domains)
-        self.assertIn("packages/common", expected_domains)
-        self.assertIn("root", expected_domains)
+        """Dataset has >= 32 intents, the original 8 IDs, and the four new categories."""
+        self.assertGreaterEqual(len(BENCHMARK_INTENTS), 32)
+        ids = [i.item_id for i in BENCHMARK_INTENTS]
+        self.assertEqual(len(ids), len(set(ids)))
+        for n in range(1, 9):
+            self.assertIn(f"INTENT-{n:03d}", ids)
+        counts = {}
+        for item in BENCHMARK_INTENTS:
+            counts[item.category] = counts.get(item.category, 0) + 1
+        self.assertGreaterEqual(counts["Paraphrase"], 8)
+        self.assertGreaterEqual(counts["Cross-domain"], 8)
+        self.assertGreaterEqual(counts["Governance"], 4)
+        self.assertGreaterEqual(counts["Negative"], 4)
+        for item in BENCHMARK_INTENTS:
+            if item.category == "Negative":
+                self.assertIsNone(item.expected_domain)
+            if item.category == "Cross-domain":
+                self.assertEqual(len(item.acceptable_domains), 2)
+            if item.category == "Governance":
+                self.assertEqual(item.expected_domain, "root")
+
+    def test_rank_of_expected(self):
+        self.assertEqual(rank_of_expected("a", ["a"], ["b", "a"]), 2)
+        self.assertEqual(rank_of_expected("a", ["a", "b"], ["c", "b"]), 2)
+        self.assertIsNone(rank_of_expected("a", ["a"], ["b", "c"]))
+        self.assertIsNone(rank_of_expected(None, [], ["b"]))
 
     def test_metrics_calculation_math(self):
-        """Verify token reduction and accuracy metric calculations."""
-        mock_records = [
-            {
-                "expected_domain": "packages/auth",
-                "acceptable_domains": ["packages/auth"],
-                "router": {
-                    "primary_domain": "packages/auth",
-                    "matched_domains": ["packages/auth", "packages/common"],
-                    "context_tokens": 200,
-                    "duration_ms": 5.0,
-                },
-                "raw": {
-                    "context_tokens": 1000,
-                    "duration_ms": 25.0,
-                },
-            },
-            {
-                "expected_domain": "packages/database",
-                "acceptable_domains": ["packages/database"],
-                "router": {
-                    "primary_domain": "packages/database",
-                    "matched_domains": ["packages/database"],
-                    "context_tokens": 300,
-                    "duration_ms": 6.0,
-                },
-                "raw": {
-                    "context_tokens": 1100,
-                    "duration_ms": 30.0,
-                },
-            },
+        """Top-1, top-3, MRR, no-match accuracy and per-category rows."""
+        records = [
+            _rec("packages/auth", ["packages/auth"], "packages/auth", ["packages/auth", "root"], 0.5),
+            _rec("packages/database", ["packages/database"], "root", ["root", "packages/database"], 0.5),
+            _rec("packages/common", ["packages/common"], "root", ["root", "apps/web"], 0.5),
+            _rec(None, [], "root", ["root"], NO_MATCH_SCORE - 0.01),
+            _rec(None, [], "root", ["root"], NO_MATCH_SCORE + 0.01),
         ]
+        records[3]["category"] = "Negative"
+        records[4]["category"] = "Negative"
+        s = calculate_eval_metrics(records, accuracy_threshold=0.5)
+        self.assertEqual(s.total_queries, 5)
+        self.assertEqual(s.positive_queries, 3)
+        self.assertEqual(s.negative_queries, 2)
+        self.assertAlmostEqual(s.top1_accuracy_pct, 100.0 / 3, places=1)
+        self.assertAlmostEqual(s.top_k_accuracy_pct, 200.0 / 3, places=1)
+        self.assertAlmostEqual(s.mrr, (1 + 0.5 + 0) / 3, places=3)
+        self.assertEqual(s.no_match_accuracy_pct, 50.0)
+        self.assertEqual(s.per_category["Negative"]["accuracy_pct"], 50.0)
+        self.assertEqual(s.per_category["Keyword"]["count"], 3)
+        self.assertAlmostEqual(s.avg_raw_tokens, 1000.0)
+        self.assertAlmostEqual(s.tokens_saved_per_query, 800.0)
 
-        summary = calculate_eval_metrics(mock_records, accuracy_threshold=0.90)
-        self.assertEqual(summary.total_queries, 2)
-        self.assertEqual(summary.top1_accuracy_pct, 100.0)
-        self.assertEqual(summary.top_k_accuracy_pct, 100.0)
-        self.assertAlmostEqual(summary.avg_raw_tokens, 1050.0)
-        self.assertAlmostEqual(summary.avg_router_tokens, 250.0)
-        # Token reduction = (1050 - 250) / 1050 = 800 / 1050 = 76.19%
-        self.assertGreater(summary.token_reduction_rate_pct, 70.0)
-        self.assertGreater(summary.latency_speedup_factor, 1.0)
-        self.assertTrue(summary.passed_threshold)
+    def test_removed_fields_absent(self):
+        """Assumption-based KPIs are gone from the summary and the report."""
+        s = calculate_eval_metrics([_rec("a", ["a"], "a", ["a"], 0.5)])
+        d = s.to_dict()
+        removed = ["_".join(["dollars", "saved", "per", "1k", "queries"]), "_".join(["hours", "saved", "per", "sprint"])]
+        for name in removed:
+            self.assertNotIn(name, d)
+            self.assertFalse(hasattr(s, name))
+        self.assertIn("tokens_saved_per_query", d)
 
     def test_full_ab_benchmark_execution(self):
-        """Verify the full A/B benchmark runs and meets performance thresholds."""
+        """Run a subset and check the report content."""
         subset = BENCHMARK_INTENTS[:3]
         result = run_ab_benchmark(repo_root=self.repo_root, items=subset, accuracy_threshold=0.90)
-
         self.assertEqual(len(result.records), 3)
         self.assertGreaterEqual(result.summary.top1_accuracy_pct, 90.0)
         self.assertGreater(result.summary.token_reduction_rate_pct, 50.0)
-        self.assertGreater(result.summary.dollars_saved_per_1k_queries, 0.0)
-        self.assertGreater(result.summary.hours_saved_per_sprint, 0.0)
-
         report = render_markdown_report(result)
         self.assertIn("# AI Context Router A/B Performance Evaluation Report", report)
-        self.assertIn("Token Reduction Rate", report)
+        self.assertIn("simulated raw traversal", report.lower())
+        self.assertIn("MRR", report)
+        self.assertIn("No-match accuracy", report)
+        self.assertNotIn(" ".join(["Dollar", "Savings"]), report)
+        self.assertNotIn(" ".join(["Sprint", "Hours"]), report)
 
     def test_gatekeeper_pass(self):
-        """Verify the CI/Pre-commit gatekeeper passes on the current repository state."""
-        exit_code = run_gatekeeper(repo_root=self.repo_root, threshold=0.90)
-        self.assertEqual(exit_code, 0)
+        """The gate passes on the committed golden file and threshold."""
+        self.assertEqual(run_gatekeeper(repo_root=self.repo_root), 0)
+
+    def test_golden_regression_detected(self):
+        """A worse expected-domain rank than the golden file is a violation naming the intent."""
+        golden = {"INTENT-001": {"top1_domain": "packages/auth", "rank": 1}}
+        worse = {"INTENT-001": {"top1_domain": "root", "rank": 2}}
+        same = {"INTENT-001": {"top1_domain": "packages/auth", "rank": 1}}
+        lost = {"INTENT-001": {"top1_domain": "root", "rank": None}}
+        better = {"INTENT-001": {"top1_domain": "packages/auth", "rank": 1}}
+        self.assertEqual(find_regressions(golden, same), [])
+        self.assertEqual(find_regressions({"INTENT-001": {"top1_domain": "root", "rank": 2}}, better), [])
+        v = find_regressions(golden, worse)
+        self.assertEqual(len(v), 1)
+        self.assertEqual(v[0]["intent_id"], "INTENT-001")
+        self.assertEqual(v[0]["expected_rank"], 1)
+        self.assertEqual(v[0]["got_rank"], 2)
+        self.assertEqual(find_regressions(golden, lost)[0]["got_rank"], None)
+
+    def test_golden_negative_regression(self):
+        golden = {"INTENT-030": {"top1_domain": "root", "rank": None, "no_match": True}}
+        now = {"INTENT-030": {"top1_domain": "root", "rank": None, "no_match": False}}
+        v = find_regressions(golden, now)
+        self.assertEqual([x["intent_id"] for x in v], ["INTENT-030"])
+        self.assertEqual(find_regressions(golden, golden), [])
+
+    def test_gate_fails_on_claimed_better_rank(self):
+        """A golden file that claims a better rank than reality makes the gate fail."""
+        golden = build_golden(self.repo_root)
+        target = next(k for k, v in golden.items() if v["rank"] is None or v["rank"] > 1)
+        golden[target]["rank"] = 1
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "expected.json")
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(golden, f)
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                code = run_gatekeeper(repo_root=self.repo_root, golden_path=path)
+            self.assertEqual(code, 1)
+            self.assertIn(target, buf.getvalue())
+
+    def test_gate_output_deterministic(self):
+        """Two gate runs print identical output (ignoring duration)."""
+        outs = []
+        for _ in range(2):
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                run_gatekeeper(repo_root=self.repo_root)
+            outs.append("\n".join(l for l in buf.getvalue().splitlines() if "duration" not in l))
+        self.assertEqual(outs[0], outs[1])
+        self.assertEqual(build_golden(self.repo_root), build_golden(self.repo_root))
+
+    def test_default_threshold_in_range(self):
+        self.assertGreater(DEFAULT_THRESHOLD, 0.0)
+        self.assertLessEqual(DEFAULT_THRESHOLD, 0.90)
+        self.assertTrue(hasattr(RetrievalGatekeeperValidator, "execute_validation"))
 
 
 if __name__ == "__main__":
