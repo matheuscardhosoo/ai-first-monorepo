@@ -22,6 +22,9 @@ locked_files:
   - path: "packages/agent-evals/agent_evals/gatekeeper.py"
     mode: "exclusive"
     acquired_at: "2026-12-04T13:00:00Z"
+  - path: "packages/agent-evals/agent_evals/router_traversal.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T13:50:00Z"
   - path: "packages/agent-evals/agent_evals/runner.py"
     mode: "exclusive"
     acquired_at: "2026-12-04T13:00:00Z"
@@ -104,3 +107,4 @@ make clean
 - 2026-12-04T13:00Z · implement-issue · plan · plan created on aif-09 stacked on aif-11 · next: step 1
 - 2026-12-04T13:40Z · implement-issue · steps 1-4 · engine best_score, 32 intents, new metrics, golden gate, eval-accept, docs · failures recorded (INTENT-009, 010, 012, 014 miss top 3); thresholds set: gate 85% (measured 87.5%), eval 70% (measured 71.9%) · next: make verify, PR
 - 2026-12-04T13:45Z · implement-issue · golden · editing agent-evals AGENTS.md (stale metric text) moved INTENT-015 rank 2->3 and INTENT-013 3->2; expected.json re-accepted, disclosed in PR · next: make verify
+- 2026-12-04T13:50Z · implement-issue · locks · added router_traversal.py (needs best_score passthrough) to locked_files after the fact · next: PR
