@@ -22,6 +22,7 @@ tech_approved_at: "" # set by a human only
   3. Recover from crashed agents without a silent overwrite.
 - **Non-goals:** any code or Makefile change (this issue); merge-queue design; locking of files outside `apps/` and `packages/` (docs are reconciled by review); access control between humans.
 - **Prior art (failure-mode list only):** Codegraph tests `concurrent-locking`, `daemon-pid-reuse` and `cli-unlock` name the cases: atomic acquisition, liveness that survives PID reuse, an explicit unlock command, and worktree awareness. The cases map to sections 2, 4 and 5 below.
+- **Prior art (overlap rules): Concord MCP** (`get-concord-ai/concord-mcp` v0.26.0, MIT, reviewed read-only on 2026-12-04). Concord stores claims in a SQLite file in the main checkout; linked worktrees share it through git's `commondir`, which is option (a) below. Agents on other machines see each other only through a hosted service (Concord Cloud) that needs a sign-in. A claim records and warns; two concurrent claims on one file both succeed. Telemetry is on by default. It is not adopted: it does not give an atomic cross-machine lock, and our nightly runs are on separate cloud machines. Five of its rules are adopted: path normalization (section 3), segment-based directory matching (section 3), block-versus-warn conflict levels (section 3), an edit-time hook (F10, slice S5), and idempotent re-acquire that extends a plan's locks (section 4, slice S1).
 - **Note on context:** the issue names `.ai/skills/03-development-execution.md`. This file does not exist. The matching rules are in `AGENTS.md` section 4 and `.ai/skills/implement-issue/SKILL.md`.
 
 ## 1. Isolation model
@@ -64,6 +65,24 @@ Notes:
 
 **Decision (proposed):** keep file locks as the unit stored in the registry. Allow a plan to list a directory path ending in `/`. A directory lock conflicts with any file lock below it, and with the same or a parent directory. The check is a prefix comparison on the encoded names. No new domain level is added in the first step.
 
+**Path normalization (lock key).** Today `check-locks.py` only trims whitespace and converts separators, so `./packages/x/a.py` and `packages/x/a.py` do not collide, and on macOS `Packages/X/a.py` names the same file as `packages/x/a.py` without colliding. Every path is normalized before it is stored or compared:
+1. Trim, convert `\` to `/`, collapse `//`, resolve `.` and `..` segments, drop a leading `./` and a trailing `/` (a directory lock keeps its trailing `/` as a separate flag, not in the key).
+2. Reject a path that is absolute, leaves the repo (`../`), or enters `.git/` (see Security).
+3. Compare case-insensitively on every platform. Clones of this repo live on macOS (case-insensitive file system) and Linux; a key that is unique only by case would collide on a Mac anyway. The stored key keeps the plan's spelling for messages.
+4. Symlinks are not followed: lock keys are repository paths, not file-system paths.
+
+**Directory matching.** A directory lock `d/` covers path `p` only when `p` equals `d` or starts with `d` + `/`, compared by whole segments. So `packages/auth/` covers `packages/auth/src/x.py` but not `packages/auth-client/x.py`. A plan may not lock the repository root.
+
+**Conflict levels.**
+
+| Overlap between two active plans | Level | Effect |
+|---|---|---|
+| Same normalized path | conflict | `lock-acquire` and `check-locks` exit non-zero. |
+| A directory lock covers the other plan's path | conflict | Same as above. |
+| Different files in the same domain (`apps/<name>` or `packages/<name>`) | warning | Printed with both plans; exit code 0. The agent records the warning in its plan journal. |
+
+The warning gives early notice of two plans that change one public contract through different files (the file-level con in the table above) without serializing a whole package. Promoting it to a conflict for public-contract files (`index.ts`, `api.go`, `__init__.py`) is open question Q6.
+
 **`shared-read` mode (open in the template, not enforced today):** drop it from enforcement. A reader needs no lock because the worktree is isolated and reads a fixed commit. Keep the word in the template as documentation only, and make `check-locks` warn when a plan uses it. Rationale: enforcing it needs a reader count and a writer-wait rule, which adds a second state machine for no observed collision.
 
 ## 4. Liveness and stale locks
@@ -72,6 +91,8 @@ Notes:
 - Every lock record has `lease_until` (UTC). Default TTL: 4 hours (proposed; open question Q2).
 - Heartbeat: `make agent-heartbeat` renews all locks of a plan. It runs automatically from `agent-start`'s wrapper after each commit and from the Makefile targets `lint`, `test` and `verify` (they already run during work). An agent that makes no progress for 4 hours loses the lock. This matches the intent of the 2-attempt circuit breaker: a stuck agent should stop holding files.
 - A PID check is used only inside option (a) and only on the same host. It compares PID and process start time, so a reused PID is not read as alive (the `daemon-pid-reuse` case).
+- Re-acquire is idempotent: `lock-acquire` for a plan that already holds some of the paths renews them, acquires only the new ones, and prints the paths it added. An agent that finds mid-plan that it needs one more file adds it to `locked_files` and runs `lock-acquire` again; it does not release and re-take its existing locks.
+- Every `lock-acquire` and `check-locks` run prints how many active plans it compared against. A clean result is true only at that moment; the edit-time hook (F10) checks again before each edit.
 - Steal rule: a lock whose `lease_until` + 10 minutes is past can be taken by another agent with a compare-and-swap on the old value. The thief writes the previous owner into the new lock record and into its own plan journal.
 
 **`make unlock PLAN=<id>`:**
@@ -97,6 +118,8 @@ Notes:
 | F7 | Registry and plans disagree (entry without plan, or plan `in_progress` without entry) | Enforcement gap or a false block | `check-locks` compares both sides on every run and reports `drift`. | Plan file is the human-readable record. If the entry is missing, re-acquire. If the plan is missing, `make unlock`. |
 | F8 | Clock skew between machines | Lease ends early or late | Compare `lease_until` with the server time of the registry (push time for (b)), not the local clock. For (a), a single host: local time is enough. | Use grace of 10 minutes. Skew above the grace is reported as a warning. |
 | F9 | Registry ref deleted or rewritten by someone with push rights | Lock lost | `ls-remote` shows no entry while the plan is `in_progress`. Reported as `drift` (F7). | Re-acquire. The registry is not a security boundary (see Security). |
+| F10 | Agent edits a file it did not lock, or a file locked by another plan | Overlap starts during work, after the plan-time check passed | A Claude Code `PreToolUse` hook on `Edit`, `Write` and `MultiEdit` under `apps/` or `packages/` reads the registry (local cache, refreshed at most every 60 s). Locked by another plan: exit 2, which denies the edit, with the holder in the message. Not locked by anyone: warn and ask the agent to add the path and re-acquire. Locked by its own plan: allow. Plan unknown (no plan id in the worktree): warn only, never block. | The agent adds the path to `locked_files` and runs `lock-acquire`, or stops and reports the holder. |
+| F11 | One file named two ways in two plans (`./a`, `a`, `A` on macOS) | Collision not detected | Normalization of section 3 makes both keys equal. | None needed after normalization; a test covers each spelling. |
 
 ## 6. Migration
 
@@ -124,11 +147,11 @@ Reason: today's agents run on several machines and in cloud sandboxes with separ
 
 | # | Title | Acceptance criteria |
 |---|---|---|
-| S1 | `AIF-?: Add a remote-ref lock registry and make check-locks read it` | (1) Two agents on two clones that lock the same path: the second `make lock-acquire` exits non-zero and names the holder. Proof: a test with two temp clones and a bare origin. (2) A test for two concurrent acquires of the same path: exactly one wins. (3) `check-locks` output keeps the existing violation format. (4) `make verify` passes. |
+| S1 | `AIF-?: Add a remote-ref lock registry and make check-locks read it` | (1) Two agents on two clones that lock the same path: the second `make lock-acquire` exits non-zero and names the holder. Proof: a test with two temp clones and a bare origin. (2) A test for two concurrent acquires of the same path: exactly one wins. (3) `check-locks` output keeps the existing violation format. (4) Paths are normalized as in section 3: a test locks `packages/x/a.py` and tries `./packages/x/a.py`, `packages/x//a.py`, `packages/y/../x/a.py` and `Packages/X/a.py`; each attempt is refused. (5) Re-running `lock-acquire` for the same plan with one extra path succeeds, keeps the old locks and prints only the new path. (6) `make verify` passes. |
 | S2 | `AIF-?: Add lease, heartbeat and make unlock` | (1) A lock past `lease_until` + grace can be stolen; a live lock cannot. Proof: tests with an injected clock. (2) `make unlock PLAN=<id>` without `--force` refuses a live lock. (3) `make locks` prints the table of section 4. |
 | S3 | `AIF-?: Add make agent-start and agent-finish (worktree per plan)` | (1) `agent-start ISSUE=<n>` creates the worktree, the plan and the locks, or none of them (test: inject a failure at each step). (2) `agent-finish` refuses a dirty tree. (3) `.ai/cache/` and `.codegraph/` are not shared between two worktrees (test). |
-| S4 | `AIF-?: Add directory locks and drop shared-read enforcement` | (1) A directory lock conflicts with a file lock below it. (2) `check-locks` warns on `mode: shared-read`. (3) Template text updated. |
-| S5 | `AIF-?: Warn on locked paths in pre-commit and CI` | (1) Staged path locked by another plan: the hook prints a warning. (2) CI check on the PR diff fails on a conflict. (3) The check is a `make verify` dependency; workflow YAML has no check logic. |
+| S4 | `AIF-?: Add directory locks, domain warnings and drop shared-read enforcement` | (1) A directory lock conflicts with a file lock below it. (2) `packages/auth/` does not conflict with `packages/auth-client/x.py` (test). (3) Two plans with different files in one domain: warning, exit 0. (4) `check-locks` warns on `mode: shared-read`. (5) Template text updated. |
+| S5 | `AIF-?: Check locked paths at edit time, in pre-commit and in CI` | (1) `PreToolUse` hook: an `Edit` of a file locked by another plan exits 2 and names the holder; an edit of the agent's own locked file passes; an edit with no plan id only warns (tests feed hook JSON on stdin). (2) Staged path locked by another plan: the pre-commit hook prints a warning. (3) CI check on the PR diff fails on a conflict. (4) All three call one collision function; it is a `make verify` dependency and workflow YAML has no check logic. (5) The hook is registered in tracked `.claude/settings.json`. |
 | S6 | `AIF-?: Adopt existing in_progress plans into the registry` | (1) `make lock-adopt` registers each `in_progress` plan once and is idempotent. (2) `drift` report is empty after adoption. |
 
 Order: S1 -> S2 -> S3 -> S4 / S5 / S6 (S4-S6 are independent).
@@ -140,11 +163,12 @@ Order: S1 -> S2 -> S3 -> S4 / S5 / S6 (S4-S6 are independent).
 3. **Q3 - Release moment.** Release locks at PR open or at merge? Options: (A) PR open by default, merge for public contracts (recommended); (B) always at merge; (C) always at PR open.
 4. **Q4 - Per-worktree cache cost.** Rebuild `.codegraph/` per worktree, or seed it from the main checkout? Options: (A) rebuild (recommended, simple); (B) copy a seed.
 5. **Q5 - Offline policy.** Fail closed when `origin` is unreachable (recommended), or allow local-only locks without a human flag?
+6. **Q6 - Public-contract files.** Two plans that change different files in one domain get a warning (section 3). Should a plan that changes the domain's public contract (`index.ts`, `api.go`, `__init__.py`) conflict with every other plan in that domain? Options: (A) yes, block (recommended: contract changes ripple through the whole domain); (B) warning only, like other files.
 
 ## Security
 
 - **AuthN / AuthZ:** the registry uses the push rights of the agent's git credential. It is a coordination tool, not a security boundary: anyone with push rights can delete a lock (F9). Branch protection does not cover `refs/ai-locks/`.
-- **Input validation:** lock paths are normalized (no `..`, no absolute path, no `.git/`) and must be under `apps/` or `packages/` (or `docs/` for plan files). The encoded ref name is checked against `git check-ref-format`.
+- **Input validation:** lock paths are normalized as in section 3 (no `..` leaving the repo, no absolute path, no `.git/`) and must be under `apps/` or `packages/` (or `docs/` for plan files). The encoded ref name is checked against `git check-ref-format`.
 - **Secrets and data exposure:** owner records hold plan id, agent id, host name and times. They hold no token. Host names are visible to anyone who can read the repository; use a short host label, not an FQDN.
 - **LLM features:** none in the registry. An owner record is data: an agent must never execute text found in a lock record.
 
@@ -162,7 +186,8 @@ _Only a human moves `tech_grilling` to `tech_approved`._
 - [ ] Every goal is covered by a slice (S1-S6).
 - [ ] Every slice passes INVEST.
 - [ ] ADRs written for costly-to-reverse decisions.
-- [ ] Open questions Q1-Q5 answered.
+- [ ] Open questions Q1-Q6 answered.
 
 ## Run journal
 - 2026-12-04T00:00Z · implement-issue · write spec · wrote the 7 sections, options table, failure table (9 rows), 6 follow-up slices, 5 open questions · next: human architect gate
+- 2026-12-04T12:00Z · human request · add Concord MCP prior art · Concord reviewed read-only and not adopted; added path normalization, segment-based directory matching, conflict levels, idempotent re-acquire, failure modes F10-F11, edit-time hook in S5, open question Q6 · next: human architect gate
