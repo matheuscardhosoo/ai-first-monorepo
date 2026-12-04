@@ -3,7 +3,7 @@ plan_id: "PLAN-ISSUE-33-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/33"
 epic_id: "ISSUE-33"
 spec_id: "ISSUE-33"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5"
 created_at: "2026-12-04T13:00:00Z"
 locked_files:
@@ -61,3 +61,4 @@ make clean
 
 ## Run journal
 - 2026-12-04T13:00:00Z · implement-issue · plan · plan written, fixture_repo.py added to locks (reason above) · next: step 1
+- 2026-12-04T13:40:00Z · implement-issue · done · 2 tests red then green; parser reads `## Hard rules`; INTENT-009 routes to root (eval 9/9); 0 fix attempts · next: PR
