@@ -162,8 +162,8 @@ class CheckAgentDocsTest(unittest.TestCase):
 
     def test_loose_skill_markdown_file(self):
         self.link_skills()
-        self.write(".ai/skills/01-old.md", "# Old\n")
-        self.assert_single_violation(".ai/skills/01-old.md")
+        self.write(".ai/skills/legacy-old.md", "# Old\n")
+        self.assert_single_violation(".ai/skills/legacy-old.md")
 
     def test_skills_docs_are_allowed(self):
         self.make_dir(".ai/skills")
