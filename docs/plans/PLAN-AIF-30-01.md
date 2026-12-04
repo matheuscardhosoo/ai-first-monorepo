@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-30-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/48"
 epic_id: "EPIC-003"
 spec_id: "SPEC-003"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-30"
 created_at: "2026-12-04T19:00:00Z"
 locked_files:
@@ -88,13 +88,13 @@ locked_files:
 | Skill header, check-agent-docs | `grep -c` + `make check-agent-docs` | — |
 
 ## 4. Steps
-- [ ] **Step 1:** tests + fixtures — verify: tests fail (script missing)
-- [ ] **Step 2:** `.ai/scripts/review-loop-next.py` — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 3:** `review-loop-next` Makefile target — verify: `make review-loop-next STATE=packages/common/tests/fixtures/loop-gate-red.json`
-- [ ] **Step 4:** `.ai/skills/review-loop/SKILL.md` — verify: `make check-agent-docs`
-- [ ] **Step 5:** `## Review rounds` in the plan template — verify: `grep -n "## Review rounds" .ai/templates/03-execution-plan.md`
-- [ ] **Step 6:** `implement-issue` step 7 hand-off — verify: `grep -n review-loop .ai/skills/implement-issue/SKILL.md`
-- [ ] **Step 7:** `needs-human` label line — verify: `grep -n needs-human docs/backlog/create-issues.sh`
+- [x] **Step 1:** tests + fixtures — verify: tests fail (script missing)
+- [x] **Step 2:** `.ai/scripts/review-loop-next.py` — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 3:** `review-loop-next` Makefile target — verify: `make review-loop-next STATE=packages/common/tests/fixtures/loop-gate-red.json`
+- [x] **Step 4:** `.ai/skills/review-loop/SKILL.md` — verify: `make check-agent-docs`
+- [x] **Step 5:** `## Review rounds` in the plan template — verify: `grep -n "## Review rounds" .ai/templates/03-execution-plan.md`
+- [x] **Step 6:** `implement-issue` step 7 hand-off — verify: `grep -n review-loop .ai/skills/implement-issue/SKILL.md`
+- [x] **Step 7:** `needs-human` label line — verify: `grep -n needs-human docs/backlog/create-issues.sh`
 
 Design notes:
 - The Score (AIF-28) has no finding ids. The state file takes an optional `open_findings: string[]` (ids of open findings, written by the orchestrator from `PLAN-<ID>-01.reviews.json`). The script echoes it on `stop`/`fix`.
@@ -110,3 +110,5 @@ git checkout -- <locked paths>
 
 ## Run journal
 - 2026-12-04T19:00Z · implement-issue · plan · locks listed · next: tests
+- 2026-12-04T19:20Z · implement-issue · steps 1–7 · tests red then green (14 tests); mutations (no gate check, no round cap, wrong review round) turn @B-003-2/3/7 tests red · next: verify
+- 2026-12-04T19:30Z · implement-issue · finish · all acceptance commands pass; `make verify` passes; locks released · next: batch PR
