@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-31-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/49"
 epic_id: "EPIC-003"
 spec_id: "SPEC-003"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-31"
 created_at: "2026-12-04T20:00:00Z"
 locked_files:
@@ -60,12 +60,12 @@ locked_files:
 | GITHUB.md section | `grep -n "Cloud sandbox" .ai/skills/GITHUB.md`; `grep -rn "cannot reach GitHub" .ai/ AGENTS.md` → none | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** tests first — verify: tests fail (files missing)
-- [ ] **Step 2:** `docs/ops/nightly.md`
-- [ ] **Step 3:** `.ai/skills/nightly-run/SKILL.md` — verify: `make check-agent-docs`
-- [ ] **Step 4:** checkpoint fields in the plan template — verify: `grep -n resume_count .ai/templates/03-execution-plan.md`
-- [ ] **Step 5:** GITHUB.md "Cloud sandbox (REST only)" — verify: `grep -n "Cloud sandbox" .ai/skills/GITHUB.md`
-- [ ] **Step 6:** update links — verify: `grep -rn "cannot reach GitHub" .ai/ AGENTS.md` → no output
+- [x] **Step 1:** tests first — verify: tests fail (files missing)
+- [x] **Step 2:** `docs/ops/nightly.md`
+- [x] **Step 3:** `.ai/skills/nightly-run/SKILL.md` — verify: `make check-agent-docs`
+- [x] **Step 4:** checkpoint fields in the plan template — verify: `grep -n resume_count .ai/templates/03-execution-plan.md`
+- [x] **Step 5:** GITHUB.md "Cloud sandbox (REST only)" — verify: `grep -n "Cloud sandbox" .ai/skills/GITHUB.md`
+- [x] **Step 6:** update links — verify: `grep -rn "cannot reach GitHub" .ai/ AGENTS.md` → no output
 
 ## 5. Rollback
 ```bash
@@ -80,3 +80,7 @@ git checkout -- <locked paths>
 
 ## Run journal
 - 2026-12-04T20:00Z · implement-issue · plan · locks listed; batch run on branch `aif-ready-batch` (single PR for the ready queue, human request) · next: tests first
+- 2026-12-04T20:10Z · implement-issue · step 1 · 8 tests written; 6 failed (files missing), 2 parser tests pass · next: docs
+- 2026-12-04T20:25Z · implement-issue · steps 2–3 · `docs/ops/nightly.md` (31-word instruction) and `nightly-run` skill; mutation check: removing the order rule or padding the block to 130 words turns 2 tests red each · next: template, GITHUB.md
+- 2026-12-04T20:35Z · implement-issue · steps 4–6 · checkpoint fields, "Cloud sandbox (REST only)" section, links updated (also `review-loop` now points to `docs/ops/nightly.md`) · next: finish
+- 2026-12-04T20:40Z · implement-issue · finish · acceptance commands pass, `make verify` passes; the live scheduled task is unchanged (a human replaces its instruction after merge, spec section 7) · next: lock-release
