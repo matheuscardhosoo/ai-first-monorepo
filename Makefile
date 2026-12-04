@@ -41,6 +41,10 @@ check-context-budget: ## Check AGENTS.md files stay inside their size budget
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
 
+.PHONY: check-docs
+check-docs: ## Check the human guide (README, docs/guide) matches the Makefile, skills, agents and paths
+	@python3 .ai/scripts/check-docs.py
+
 .PHONY: install-agents
 install-agents: ## Generate MCP configs for Claude Code, Cursor and Gemini from .ai/mcp/servers.json
 	@python3 .ai/scripts/sync-mcp-configs.py
@@ -71,7 +75,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: check-locks check-boundaries check-agent-docs check-context-budget check-docs check-mcp-configs lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean

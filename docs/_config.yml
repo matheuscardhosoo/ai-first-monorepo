@@ -1,0 +1,55 @@
+# GitHub Pages site for the human guide.
+# Publish: Settings → Pages → "Deploy from a branch" → master, folder /docs.
+# Every Markdown file under docs/ becomes a page, so epics, specs and plans are
+# readable on the site as soon as they are merged. Only docs/index.md and
+# docs/guide/*.md appear in the side navigation.
+
+title: AI-First Monorepo
+description: A repository where agents write the code and humans make the decisions.
+repository: matheuscardhosoo/ai-first-monorepo
+baseurl: "/ai-first-monorepo"
+
+remote_theme: just-the-docs/just-the-docs@v0.12.0
+plugins:
+  - jekyll-remote-theme
+  - jekyll-relative-links
+  - jekyll-optional-front-matter
+  - jekyll-titles-from-headings
+  - jekyll-readme-index
+  - jekyll-default-layout
+
+relative_links:
+  enabled: true
+  collections: false
+
+color_scheme: light
+search_enabled: true
+heading_anchors: true
+mermaid:
+  version: "10.9.1"
+
+aux_links:
+  "View on GitHub": "https://github.com/matheuscardhosoo/ai-first-monorepo"
+gh_edit_link: true
+gh_edit_link_text: "Edit this page on GitHub"
+gh_edit_repository: "https://github.com/matheuscardhosoo/ai-first-monorepo"
+gh_edit_branch: "master"
+gh_edit_source: docs
+gh_edit_view_mode: "tree"
+
+footer_content: "The pages under Guide are checked by <code>make check-docs</code> on every pull request."
+
+exclude:
+  - backlog/create-issues.sh
+  - backlog/issues.tsv
+
+defaults:
+  - scope:
+      path: ""
+    values:
+      layout: default
+      nav_exclude: true
+  - scope:
+      path: "guide"
+    values:
+      nav_exclude: false
