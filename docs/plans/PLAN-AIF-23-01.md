@@ -22,6 +22,9 @@ locked_files:
   - path: ".claude/skills/implement-issue/SKILL.md"
     mode: "exclusive"
     acquired_at: "2026-12-04T18:37:55Z"
+  - path: ".ai/skills/implement-issue/SKILL.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T18:37:55Z"
   - path: "packages/common/tests/test_agent_worktree.py"
     mode: "exclusive"
     acquired_at: "2026-12-04T18:37:55Z"
@@ -47,6 +50,7 @@ Batch run: work stays on `aif-ready-batch` (no own branch, no PR from this plan)
 | `.ai/scripts/agent-finish.py` | exclusive | new: scope step 3 |
 | `Makefile` | exclusive | two targets |
 | `.claude/skills/implement-issue/SKILL.md` | exclusive | scope step 4 (symlink to `.ai/skills`) |
+| `.ai/skills/implement-issue/SKILL.md` | exclusive | the path git tracks for the same file |
 | `packages/common/tests/test_agent_worktree.py` | exclusive | new: scope step 5 |
 | `docs/plans/PLAN-AIF-23-01.md` | exclusive | this plan |
 

@@ -40,6 +40,16 @@ agent-heartbeat: ## Renew every registry lock of a plan for 4 h (usage: make age
 agent-heartbeat-auto:
 	@if [ -n "$$AI_PLAN_ID" ]; then python3 .ai/scripts/lock_registry.py heartbeat --soft "$$AI_PLAN_ID"; fi
 
+.PHONY: agent-start
+agent-start: ## Create ../<repo>-wt/<plan-id> from origin/master, write the plan, take its locks (usage: make agent-start ISSUE=38)
+	@if [ -z "$(ISSUE)" ]; then echo "Error: ISSUE variable not set. E.g. make agent-start ISSUE=38"; exit 2; fi
+	@python3 .ai/scripts/agent-start.py "$(ISSUE)"
+
+.PHONY: agent-finish
+agent-finish: ## Set plan status, release locks, remove the worktree if merged (usage: make agent-finish PLAN=<id> [STATUS=failed] [FORCE=1])
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-finish PLAN=PLAN-AIF-23-01"; exit 2; fi
+	@python3 .ai/scripts/agent-finish.py "$(PLAN)" $(if $(STATUS),--status=$(STATUS),) $(if $(filter 1,$(FORCE)),--force,)
+
 .PHONY: locks
 locks: ## Show origin's lock registry: path, plan, agent, host, age, time left, state (read-only)
 	@python3 .ai/scripts/locks.py
