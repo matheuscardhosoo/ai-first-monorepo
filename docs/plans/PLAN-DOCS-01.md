@@ -1,6 +1,6 @@
 ---
 plan_id: "PLAN-DOCS-01"
-issue: "" # requested by the maintainer in a chat session on 2026-12-04 (no GitHub issue)
+issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/54"
 epic_id: ""
 spec_id: ""
 status: "completed"
