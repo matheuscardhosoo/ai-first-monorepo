@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-24-01"
 issue: "#39"
 epic_id: ""
 spec_id: "SPEC-AIF-12"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-24"
 created_at: "2026-12-04T18:44:19Z"
-last_checkpoint: ""
+last_checkpoint: "2026-12-04T18:51:07Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -35,11 +35,11 @@ locked_files:
 Issue #39, SPEC-AIF-12 slice S4 (section 3, answer Q6 A).
 
 ## Scope
-- [ ] 1. `locked_files` paths ending in `/` are directory locks; the owner record stores `directory`; matching by whole segments (`lock_registry.py`).
-- [ ] 2. Domain warnings: two plans with different files under one `apps/<name>` or `packages/<name>` → warning, exit 0 (`lock_registry.py`, `check-locks.py`).
-- [ ] 3. Public-contract rule: `index.ts`, `api.go` or `__init__.py` at a domain root conflicts with any other plan in that domain (`lock_registry.py`).
-- [ ] 4. `check-locks` warns on `mode: shared-read`; template comment updated (`check-locks.py`, `03-execution-plan.md`).
-- [ ] 5. Tests (`test_lock_registry.py`, `test_check_locks.py`).
+- [x] 1. `locked_files` paths ending in `/` are directory locks; the owner record stores `directory`; matching by whole segments (`lock_registry.py`).
+- [x] 2. Domain warnings: two plans with different files under one `apps/<name>` or `packages/<name>` → warning, exit 0 (`lock_registry.py`, `check-locks.py`).
+- [x] 3. Public-contract rule: `index.ts`, `api.go` or `__init__.py` at a domain root conflicts with any other plan in that domain (`lock_registry.py`).
+- [x] 4. `check-locks` warns on `mode: shared-read`; template comment updated (`check-locks.py`, `03-execution-plan.md`).
+- [x] 5. Tests (`test_lock_registry.py`, `test_check_locks.py`).
 
 ## Test list
 - `packages/auth/` then `packages/auth/src/x.py` → conflict: `test_lock_registry.OverlapTest.test_directory_lock_blocks_file_below` and `test_check_locks.OverlapCheckTest.test_directory_covers_file`.
@@ -50,3 +50,4 @@ Issue #39, SPEC-AIF-12 slice S4 (section 3, answer Q6 A).
 - `make verify` → exit 0.
 
 ## Run journal
+- 2026-12-04T18:51:07Z · implement-issue · AIF-24 · red tests in e1dc4a0 (15 failing), green in e629d56; 85 lock tests pass; mutants (segment match, contract rule, domain warning, shared-read warning) each turn tests red; `make verify` passes · locks released · next: AIF-25
