@@ -120,10 +120,9 @@ PYTHONPATH="packages/agent-evals:packages/context-router" python3 -m unittest di
 Following the *Claude AI-Native SDLC Playbook*, any developer or autonomous agent modifying or relocating an `AGENTS.md` file must prove that context discovery remains intact before committing code.
 
 The gatekeeper runs automatically in:
-1. **Git Pre-commit Hook (`.ai/scripts/pre-commit-hook.sh`):**
-   - Automatically re-indexes modified `AGENTS.md` files.
-   - Stages updated `INDEX.json`, `MAP.md`, and vector cache.
-   - Executes `agent_evals.gatekeeper`.
+1. **Git Pre-commit Hook (`.githooks/pre-commit`):**
+   - Automatically re-indexes staged `AGENTS.md` files and stages `INDEX.json` and `MAP.md`.
+   - Executes `agent_evals.gatekeeper` only when `AGENTS.md`, `packages/context-router/` or `packages/agent-evals/` is staged.
    - Rejects the commit if retrieval accuracy drops below 90%.
 2. **CI Pull Request Workflows:**
    - Ensures PRs cannot merge if domain boundary relocations break agent discovery.

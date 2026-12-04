@@ -125,6 +125,6 @@ eval-gate: ## Run lightweight retrieval accuracy gatekeeper for pre-commit / CI
 	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/gatekeeper.py --threshold 0.90
 
 .PHONY: install-hooks
-install-hooks: ## Configure git pre-commit hook to automate index sync and eval gating
-	@git config core.hooksPath .ai/scripts || (cp .ai/scripts/pre-commit-hook.sh .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit 2>/dev/null)
+install-hooks: ## Enable the git pre-commit hook in .githooks (run once after cloning)
+	@git config core.hooksPath .githooks
 	@echo "AI-First pre-commit hooks configured successfully."
