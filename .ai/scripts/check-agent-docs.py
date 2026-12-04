@@ -7,11 +7,14 @@ Enforces:
 - AGENTS.md is the only file with project guidance.
 - CLAUDE.md and GEMINI.md are thin wrappers that import AGENTS.md.
 - Legacy instruction files (.cursorrules, guidelines.md) do not exist.
+- Every .ai/skills/<name>/SKILL.md has frontmatter: name equals the folder, description 1..1024 chars.
+- No loose .md skill files (except CONVENTIONS.md, GITHUB.md); .claude/skills links to ../.ai/skills.
+- Every .claude/agents/*.md has name, description and model in frontmatter.
 """
 
 import os
 import sys
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 # Ensure script can locate base validator
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +31,28 @@ CANONICAL = "AGENTS.md"
 WRAPPERS = {"CLAUDE.md": "@AGENTS.md", "GEMINI.md": "@./AGENTS.md"}
 FORBIDDEN = (".cursorrules", "guidelines.md")
 MAX_WRAPPER_BYTES = 1500
+SKILLS_DIR = ".ai/skills"
+SKILLS_LINK = ".claude/skills"
+SKILLS_LINK_TARGET = "../.ai/skills"
+SKILLS_ALLOWED_FILES = {"CONVENTIONS.md", "GITHUB.md"}
+AGENTS_DIR = ".claude/agents"
+AGENT_FIELDS = ("name", "description", "model")
+MAX_DESCRIPTION_CHARS = 1024
+
+
+def parse_frontmatter(text: str) -> Optional[Dict[str, str]]:
+    """Return the top-level `key: value` pairs of a leading `---` block, or None."""
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "---":
+        return None
+    fields: Dict[str, str] = {}
+    for line in lines[1:]:
+        if line.strip() == "---":
+            return fields
+        if line and not line[0].isspace() and ":" in line:
+            key, _, value = line.partition(":")
+            fields[key.strip()] = value.strip()
+    return None
 
 
 class AgentDocsValidator(BaseAgenticValidator):
@@ -81,6 +106,86 @@ class AgentDocsValidator(BaseAgenticValidator):
                     file=name,
                     message=f"{name} must not exist.",
                     fix=f"Delete {name}. Put guidance in {CANONICAL}.",
+                )
+
+        self._check_skills()
+        self._check_agents()
+
+    def _frontmatter(self, rel: str) -> Optional[Dict[str, str]]:
+        """Return the file's frontmatter, or record a violation and return None."""
+        self.checked_count += 1
+        path = os.path.join(self.repo_root, rel)
+        if not os.path.isfile(path):
+            self.add_violation(file=rel, message=f"{rel} does not exist.", fix=f"Create {rel}.")
+            return None
+        with open(path, "r", encoding="utf-8") as f:
+            fields = parse_frontmatter(f.read())
+        if fields is None:
+            self.add_violation(
+                file=rel,
+                message="Missing or unclosed '---' frontmatter block.",
+                fix="Start the file with a '---' block that has the required fields.",
+            )
+        return fields
+
+    def _check_skills(self):
+        skills = os.path.join(self.repo_root, SKILLS_DIR)
+        if not os.path.isdir(skills):
+            return
+        for entry in sorted(os.listdir(skills)):
+            full = os.path.join(skills, entry)
+            rel = f"{SKILLS_DIR}/{entry}"
+            if os.path.isdir(full):
+                rel = f"{rel}/SKILL.md"
+                fields = self._frontmatter(rel)
+                if fields is None:
+                    continue
+                if fields.get("name") != entry:
+                    self.add_violation(
+                        file=rel,
+                        message=f"Frontmatter name '{fields.get('name', '')}' must equal the folder '{entry}'.",
+                        fix=f"Set 'name: {entry}'.",
+                    )
+                description = fields.get("description", "")
+                if not description or len(description) > MAX_DESCRIPTION_CHARS:
+                    self.add_violation(
+                        file=rel,
+                        message=f"description must be 1..{MAX_DESCRIPTION_CHARS} chars (is {len(description)}).",
+                        fix="Write a one-paragraph description that says when to use the skill.",
+                    )
+            elif entry.endswith(".md") and entry not in SKILLS_ALLOWED_FILES:
+                self.checked_count += 1
+                self.add_violation(
+                    file=rel,
+                    message="Loose skill file. Skills are folders with a SKILL.md.",
+                    fix=f"Move it to {SKILLS_DIR}/<name>/SKILL.md.",
+                )
+        self.checked_count += 1
+        link = os.path.join(self.repo_root, SKILLS_LINK)
+        if not os.path.islink(link) or os.readlink(link) != SKILLS_LINK_TARGET:
+            self.add_violation(
+                file=SKILLS_LINK,
+                message=f"{SKILLS_LINK} must be a symlink to {SKILLS_LINK_TARGET}.",
+                fix=f"Run: ln -s {SKILLS_LINK_TARGET} {SKILLS_LINK}",
+            )
+
+    def _check_agents(self):
+        agents = os.path.join(self.repo_root, AGENTS_DIR)
+        if not os.path.isdir(agents):
+            return
+        for entry in sorted(os.listdir(agents)):
+            if not entry.endswith(".md"):
+                continue
+            rel = f"{AGENTS_DIR}/{entry}"
+            fields = self._frontmatter(rel)
+            if fields is None:
+                continue
+            missing = [key for key in AGENT_FIELDS if not fields.get(key)]
+            if missing:
+                self.add_violation(
+                    file=rel,
+                    message=f"Frontmatter is missing: {', '.join(missing)}.",
+                    fix="Add the missing fields (model pins the cost tier).",
                 )
 
 
