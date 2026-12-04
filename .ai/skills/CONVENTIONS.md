@@ -58,4 +58,5 @@ Apply to every document, question and issue you write.
 
 - Use the templates in `.ai/templates/`. Fill every section or write `N/A — <reason>`.
 - Use frontmatter `status` values from the template only.
+- Keep the human guide true. A change to a command, skill, agent, gate, folder or process step also updates `README.md` or `docs/guide/` in the same PR. `make check-docs` catches names and links; you check the meaning.
 - End each skill run with a 3–6 line report: what changed (paths), the gate state, the next step.

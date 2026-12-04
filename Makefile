@@ -110,6 +110,10 @@ review-score: ## Score one review round (usage: make review-score FINDINGS=<file
 check-pr-template-sync: ## Check .github/pull_request_template.md is a copy of .ai/templates/06-pull-request.md
 	@python3 .ai/scripts/check-pr-body.py --check-template-sync
 
+.PHONY: check-docs
+check-docs: ## Check the human guide (README, docs/guide) matches the Makefile, skills, agents and paths
+	@python3 .ai/scripts/check-docs.py
+
 .PHONY: install-agents
 install-agents: ## Generate MCP configs for Claude Code, Cursor and Gemini from .ai/mcp/servers.json
 	@python3 .ai/scripts/sync-mcp-configs.py
@@ -140,7 +144,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-docs check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
