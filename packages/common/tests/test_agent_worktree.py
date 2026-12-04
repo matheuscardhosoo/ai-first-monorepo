@@ -1,0 +1,282 @@
+"""Tests for .ai/scripts/agent-start.py and .ai/scripts/agent-finish.py (AIF-23).
+
+Each test builds a bare `origin` and a main clone in a temp directory. The `ready`
+label check and the GitHub merge check are stubbed; nothing touches the real origin.
+"""
+
+import importlib.util
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from unittest import mock
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCRIPTS = os.path.join(REPO_ROOT, ".ai", "scripts")
+TEMPLATE = os.path.join(REPO_ROOT, ".ai", "templates", "03-execution-plan.md")
+
+
+def _load(name, filename):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(SCRIPTS, filename))
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+agent_start = _load("agent_start", "agent-start.py")
+agent_finish = _load("agent_finish", "agent-finish.py")
+lock_registry = sys.modules["lock_registry"]
+
+ISSUE_BODY = """## Goal
+Do a thing.
+
+## Context to load
+- `packages/x/README.md`
+
+## Scope
+1. Add the thing. — files: `packages/x/a.py`, `Makefile`
+2. Test the thing. — files: `packages/x/tests/test_a.py`
+
+## Acceptance criteria
+- [ ] `make verify` -> exit 0
+"""
+
+
+def _git(cwd, *args):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _issue(labels=("ready",)):
+    return agent_start.Issue(number=99, title="AIF-99: Add the thing to x", labels=list(labels), body=ISSUE_BODY)
+
+
+class RepoTestCase(unittest.TestCase):
+    """A bare origin with one commit on master, and a main clone at <tmp>/main."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.tmp = os.path.realpath(self._tmp.name)
+        self.origin = os.path.join(self.tmp, "origin.git")
+        _git(self.tmp, "init", "-q", "--bare", "-b", "master", self.origin)
+        seed = os.path.join(self.tmp, "seed")
+        _git(self.tmp, "init", "-q", "-b", "master", seed)
+        os.makedirs(os.path.join(seed, ".ai", "templates"))
+        os.makedirs(os.path.join(seed, "docs", "plans"))
+        shutil.copy(TEMPLATE, os.path.join(seed, ".ai", "templates", "03-execution-plan.md"))
+        with open(os.path.join(seed, "docs", "plans", "README.md"), "w") as f:
+            f.write("plans\n")
+        with open(os.path.join(seed, ".gitignore"), "w") as f:
+            f.write(".ai/cache/\n")
+        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+                     ("add", "-A"), ("commit", "-q", "-m", "seed"),
+                     ("remote", "add", "origin", self.origin), ("push", "-q", "origin", "master")):
+            _git(seed, *args)
+        self.main = os.path.join(self.tmp, "main")
+        _git(self.tmp, "clone", "-q", self.origin, self.main)
+        _git(self.main, "config", "user.email", "t@example.com")
+        _git(self.main, "config", "user.name", "t")
+        self.wt_root = os.path.join(self.tmp, "main-wt")
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def start(self, issue=None, **kwargs):
+        kwargs.setdefault("setup_commands", [])
+        kwargs.setdefault("agent", "test-agent")
+        return agent_start.Start(self.main, 99, fetch_issue=lambda n: issue or _issue(), out=io.StringIO(), **kwargs)
+
+    def registry_plans(self):
+        return sorted({e.record.plan for e in lock_registry.read_registry(self.main).values()})
+
+    def worktrees(self):
+        out = _git(self.main, "worktree", "list", "--porcelain")
+        return [line.split(" ", 1)[1] for line in out.splitlines() if line.startswith("worktree ")]
+
+    def branches(self):
+        return _git(self.main, "for-each-ref", "--format=%(refname:short)", "refs/heads/").splitlines()
+
+
+class StartTest(RepoTestCase):
+    def test_start_creates_worktree_plan_and_locks(self):
+        path = self.start().run()
+        self.assertEqual(path, os.path.join(self.wt_root, "PLAN-AIF-99-01"))
+        self.assertIn(path, self.worktrees())
+        self.assertEqual(_git(path, "symbolic-ref", "--short", "HEAD"), "aif-99-add-the-thing-to")
+        self.assertEqual(_git(path, "rev-parse", "HEAD"), _git(self.main, "rev-parse", "origin/master"))
+        plan = os.path.join(path, "docs", "plans", "PLAN-AIF-99-01.md")
+        with open(plan) as f:
+            text = f.read()
+        self.assertIn('plan_id: "PLAN-AIF-99-01"', text)
+        self.assertIn('status: "in_progress"', text)
+        self.assertIn('issue: "#99"', text)
+        self.assertIn('- path: "packages/x/a.py"', text)
+        self.assertIn('- path: "docs/plans/PLAN-AIF-99-01.md"', text)
+        self.assertNotIn("packages/domain/src/index.ts", text)
+        self.assertIn("- [ ] **Step 1:** Add the thing.", text)
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+        paths = sorted(e.record.path for e in lock_registry.read_registry(self.main).values())
+        self.assertEqual(paths, ["Makefile", "docs/plans/PLAN-AIF-99-01.md", "packages/x/a.py",
+                                 "packages/x/tests/test_a.py"])
+
+    def test_cli_prints_the_path(self):
+        out = io.StringIO()
+        with redirect_stdout(out), mock.patch.object(agent_start, "fetch_issue_gh", return_value=_issue()), \
+                mock.patch.object(agent_start, "DEFAULT_SETUP", []), mock.patch("os.getcwd", return_value=self.main):
+            code = agent_start.main(["99"])
+        self.assertEqual(code, 0)
+        self.assertIn(os.path.join(self.wt_root, "PLAN-AIF-99-01"), out.getvalue())
+
+    def test_not_ready_creates_nothing(self):
+        with self.assertRaises(agent_start.StartError):
+            self.start(issue=_issue(labels=("ai-first",))).run()
+        self.assertFalse(os.path.exists(self.wt_root))
+        self.assertEqual(self.registry_plans(), [])
+
+    def test_setup_runs_in_the_worktree_and_does_not_copy_caches(self):
+        os.makedirs(os.path.join(self.main, ".ai", "cache"))
+        with open(os.path.join(self.main, ".ai", "cache", "stale.json"), "w") as f:
+            f.write("{}")
+        marker = "pwd > .ai/cache/setup-ran"
+        path = self.start(setup_commands=[["sh", "-c", marker]]).run()
+        with open(os.path.join(path, ".ai", "cache", "setup-ran")) as f:
+            self.assertEqual(f.read().strip(), path)
+        self.assertFalse(os.path.exists(os.path.join(path, ".ai", "cache", "stale.json")))
+
+    def test_setup_changes_to_tracked_files_are_reverted(self):
+        path = self.start(setup_commands=[["sh", "-c", "echo changed >> docs/plans/README.md"]]).run()
+        self.assertEqual(_git(path, "status", "--porcelain", "--untracked-files=no"), "")
+
+    def test_two_worktrees_have_separate_caches(self):
+        first = self.start().run()
+        second_issue = agent_start.Issue(number=98, title="AIF-98: Other", labels=["ready"],
+                                         body="## Scope\n1. Other. — files: `packages/y/b.py`\n")
+        second = agent_start.Start(self.main, 98, fetch_issue=lambda n: second_issue, setup_commands=[],
+                                   out=io.StringIO()).run()
+        a = os.stat(os.path.join(first, ".ai", "cache"))
+        b = os.stat(os.path.join(second, ".ai", "cache"))
+        self.assertNotEqual((a.st_dev, a.st_ino), (b.st_dev, b.st_ino))
+
+    def test_existing_worktree_path_is_not_touched(self):
+        target = os.path.join(self.wt_root, "PLAN-AIF-99-01")
+        os.makedirs(target)
+        with open(os.path.join(target, "keep.txt"), "w") as f:
+            f.write("mine")
+        with self.assertRaises(agent_start.StartError):
+            self.start().run()
+        self.assertTrue(os.path.exists(os.path.join(target, "keep.txt")))
+        self.assertEqual(self.registry_plans(), [])
+
+
+class StartRollbackTest(RepoTestCase):
+    def test_failure_after_each_step_leaves_nothing(self):
+        self.assertEqual(len(agent_start.STEPS), 5)
+        for step in agent_start.STEPS:
+            with self.subTest(step=step):
+                original = getattr(agent_start.Start, step)
+
+                def fail_after(self_, _original=original):
+                    _original(self_)
+                    raise RuntimeError("injected")
+
+                with mock.patch.object(agent_start.Start, step, fail_after):
+                    with self.assertRaises(agent_start.StartError):
+                        self.start().run()
+                self.assertFalse(os.path.exists(os.path.join(self.wt_root, "PLAN-AIF-99-01")))
+                self.assertEqual(self.worktrees(), [self.main])
+                self.assertEqual(self.branches(), ["master"])
+                self.assertEqual(self.registry_plans(), [])
+                self.assertFalse(os.path.exists(os.path.join(self.main, "docs", "plans", "PLAN-AIF-99-01.md")))
+
+    def test_setup_failure_rolls_back(self):
+        with self.assertRaises(agent_start.StartError):
+            self.start(setup_commands=[["sh", "-c", "exit 3"]]).run()
+        self.assertEqual(self.worktrees(), [self.main])
+        self.assertEqual(self.registry_plans(), [])
+
+
+class FinishTest(RepoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.wt = self.start().run()
+        _git(self.wt, "config", "user.email", "t@example.com")
+        _git(self.wt, "config", "user.name", "t")
+        _git(self.wt, "add", "-A")
+        _git(self.wt, "commit", "-q", "-m", "AIF-99: Add plan")
+        _git(self.wt, "push", "-q", "origin", "HEAD:aif-99-add-the-thing-to")
+
+    def finish(self, **kwargs):
+        kwargs.setdefault("pr_merged", lambda branch: False)
+        return agent_finish.finish(self.main, "PLAN-AIF-99-01", out=io.StringIO(), **kwargs)
+
+    def plan_status(self):
+        with open(os.path.join(self.wt, "docs", "plans", "PLAN-AIF-99-01.md")) as f:
+            return [line for line in f.read().splitlines() if line.startswith("status:")][0]
+
+    def test_dirty_tree_refused(self):
+        with open(os.path.join(self.wt, "dirty.txt"), "w") as f:
+            f.write("x")
+        code = self.finish()
+        self.assertNotEqual(code, 0)
+        self.assertIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+
+    def test_unpushed_refused(self):
+        with open(os.path.join(self.wt, "new.txt"), "w") as f:
+            f.write("x")
+        _git(self.wt, "add", "-A")
+        _git(self.wt, "commit", "-q", "-m", "AIF-99: Unpushed")
+        code = self.finish()
+        self.assertNotEqual(code, 0)
+        self.assertIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+
+    def test_unmerged_keeps_worktree_and_releases_locks(self):
+        code = self.finish()
+        self.assertEqual(code, 0)
+        self.assertIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), [])
+        self.assertEqual(self.plan_status(), 'status: "completed"')
+        self.assertEqual(_git(self.wt, "status", "--porcelain"), "")
+        self.assertEqual(_git(self.wt, "rev-parse", "HEAD"),
+                         _git(self.origin, "rev-parse", "refs/heads/aif-99-add-the-thing-to"))
+
+    def test_force_removes_unmerged_worktree(self):
+        code = self.finish(force=True, status="failed")
+        self.assertEqual(code, 0)
+        self.assertNotIn(self.wt, self.worktrees())
+        self.assertFalse(os.path.exists(self.wt))
+        self.assertEqual(self.registry_plans(), [])
+        plan = _git(self.origin, "show", "refs/heads/aif-99-add-the-thing-to:docs/plans/PLAN-AIF-99-01.md")
+        self.assertIn('status: "failed"', plan)
+
+    def test_merged_branch_removes_worktree(self):
+        code = self.finish(pr_merged=lambda branch: branch == "aif-99-add-the-thing-to")
+        self.assertEqual(code, 0)
+        self.assertNotIn(self.wt, self.worktrees())
+
+    def test_release_on_merge_keeps_locks_until_merged(self):
+        plan = os.path.join(self.wt, "docs", "plans", "PLAN-AIF-99-01.md")
+        with open(plan) as f:
+            text = f.read()
+        with open(plan, "w") as f:
+            f.write(text.replace('status: "in_progress"', 'status: "in_progress"\nrelease_on: "merge"', 1))
+        _git(self.wt, "commit", "-q", "-am", "AIF-99: Release on merge")
+        _git(self.wt, "push", "-q", "origin", "HEAD:aif-99-add-the-thing-to")
+        self.assertEqual(self.finish(), 0)
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+
+    def test_unknown_plan_is_usage_error(self):
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = agent_finish.finish(self.main, "PLAN-NOPE-01", out=io.StringIO(), pr_merged=lambda b: False)
+        self.assertEqual(code, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
