@@ -79,6 +79,20 @@ class CheckContextBudgetTest(unittest.TestCase):
         self.assertEqual([v["file"] for v in payload["violations"]], ["AGENTS.md"])
         self.assertEqual(payload["violations"][0]["line"], 3)
 
+    def test_tilde_mermaid_in_root(self):
+        self.write("AGENTS.md", "# Root\n\n~~~mermaid\nflowchart TD\n~~~\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["AGENTS.md"])
+        self.assertEqual(payload["violations"][0]["line"], 3)
+
+    def test_missing_root(self):
+        os.remove(os.path.join(self.root, "AGENTS.md"))
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["AGENTS.md"])
+        self.assertIn("does not exist", payload["violations"][0]["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

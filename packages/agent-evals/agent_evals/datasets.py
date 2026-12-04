@@ -84,11 +84,11 @@ BENCHMARK_INTENTS: List[BenchmarkItem] = [
     ),
     BenchmarkItem(
         item_id="INTENT-007",
-        intent="Dual-grilling SDLC state machine, Moment 1 PO gate, and multi-agent file locks",
+        intent="Repo-wide hard rules: approval before code, make check-locks before editing, max 2 fix attempts",
         expected_domain="root",
         acceptable_domains=["root"],
         category="Governance & SDLC",
-        description="Verify core architectural invariants, SDLC approval moments, and file lock engine.",
+        description="Verify the always-on root rules: approval gates, file locks, and the fix-attempt circuit breaker.",
     ),
     BenchmarkItem(
         item_id="INTENT-008",

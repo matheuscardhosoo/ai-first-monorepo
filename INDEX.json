@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T02:40:03Z",
+  "generated_at": "2026-12-04T12:10:55Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -16,20 +16,23 @@
         "<domain>/AGENTS.md",
         "CONVENTIONS.md",
         "Commands",
+        "GITHUB.md",
         "MAP.md",
         "__init__.py",
         "any",
         "api.go",
         "apps/",
         "cmd 2>&1 | tail -n 50",
+        "completed",
         "contracts",
         "docs/",
         "docs/plans/PLAN-*.md",
         "docs/sdlc.md",
+        "failed",
         "gate",
+        "gh",
         "index.ts",
         "locked_files",
-        "machine",
         "make check-locks",
         "make search-context INTENT=\"...\"",
         "monorepo",
@@ -45,7 +48,7 @@
         "Where to look",
         "Model tiers"
       ],
-      "estimated_tokens": 566
+      "estimated_tokens": 584
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",

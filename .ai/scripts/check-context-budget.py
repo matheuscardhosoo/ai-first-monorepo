@@ -6,7 +6,7 @@ Inherits from BaseAgenticValidator to guarantee structured JSON output ONLY and 
 Enforces:
 - Root AGENTS.md is at most 5,000 bytes (loaded into every session).
 - Each apps/*/AGENTS.md and packages/*/AGENTS.md is at most 2,500 bytes.
-- Root AGENTS.md contains no mermaid block.
+- Root AGENTS.md contains no mermaid block (``` or ~~~ fence).
 Reports bytes and bytes // 4 (estimated tokens) per file in metadata.
 """
 
@@ -28,7 +28,7 @@ ROOT_FILE = "AGENTS.md"
 ROOT_MAX_BYTES = 5000
 DOMAIN_MAX_BYTES = 2500
 DOMAIN_GLOBS = ("apps/*/AGENTS.md", "packages/*/AGENTS.md")
-MERMAID_FENCE = "```mermaid"
+MERMAID_FENCES = ("```mermaid", "~~~mermaid")
 
 
 class ContextBudgetValidator(BaseAgenticValidator):
@@ -66,7 +66,7 @@ class ContextBudgetValidator(BaseAgenticValidator):
         self.checked_count += 1
         with open(path, "r", encoding="utf-8") as f:
             for number, line in enumerate(f, start=1):
-                if line.lstrip().startswith(MERMAID_FENCE):
+                if line.lstrip().startswith(MERMAID_FENCES):
                     self.add_violation(
                         file=ROOT_FILE,
                         line=number,
