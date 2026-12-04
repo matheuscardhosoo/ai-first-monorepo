@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TD
     A["Inference Cost Optimization"] --> B["1. Session Isolation<br/>(Artifact-Driven Handoff)"]
-    A --> C["2. Model Tiering & Routing<br/>(Frontier vs Flash)"]
+    A --> C["2. Model Tiering & Routing<br/>(Frontier vs Small)"]
     A --> D["3. Prompt Caching Structure<br/>(Static Prefixing)"]
     A --> E["4. Bounded Loops & Circuit Breakers<br/>(Max 2 Retries)"]
     A --> F["5. Context Pruning & Bounded Tools<br/>(make context DOMAIN=...)"]
@@ -41,16 +41,18 @@ Treat chat context like an ephemeral working memory budget:
 
 Never use expensive frontier reasoning models for routine execution tasks that smaller, faster models handle equally well.
 
+Tiers: **Frontier** (the current Opus, Gemini Pro or GPT flagship), **Mid** (Sonnet-class), **Small** (Haiku, Flash or mini-class). Version names are deliberately omitted; map tiers to current models in your agent's settings.
+
 | SDLC Phase & Role | Recommended Model Tier | Rationale |
 | :--- | :--- | :--- |
-| **01. Business Discovery** (Product Manager) | **Frontier / Deep Reasoning** (Claude 3.7 Sonnet, Gemini Pro, GPT-4o) | High-ambiguity Socratic reasoning, edge case discovery, MVP scope reduction. |
-| **02. Technical Design** (Staff Architect) | **Frontier / Deep Reasoning** (Claude 3.7 Sonnet, Gemini Pro, GPT-4o) | Complex trade-offs, security threat modeling, failure modes, data modeling. |
-| **03. Safe Execution** (Senior Engineer) | **Cost-Effective / Fast** (Gemini Flash, Claude Haiku, GPT-4o-mini) | Concrete implementation guided by strict specs; TDD red-green cycle. |
-| **04. Test Validation** (QA Lead) | **Cost-Effective / Fast** (Gemini Flash, Claude Haiku, GPT-4o-mini) | Boilerplate test generation, running assertions against spec contracts. |
-| **05. Code Review & Governance** (Gatekeeper) | **Frontier / High Precision** (Claude 3.7 Sonnet, Gemini Pro, GPT-4o) | Dual alignment audit, security vulnerability detection, AST boundary checks. |
-| **06. Maintenance & RCA** (SRE) | **Tiered:** Flash for triage; Frontier for 5-Whys RCA | Log extraction via Flash; root cause diagnosis via Frontier. |
-| **07. Continuous Evaluator** (Quality Arch) | **Cost-Effective / Fast** (Gemini Flash, Claude Haiku, GPT-4o-mini) | Static code smell detection, pattern matching against standards. |
-| **Background Subagents** (Explorer, Docs) | **Cost-Effective / Fast** (Gemini Flash, Claude Haiku) | File grepping, documentation lookups, AST inspection. |
+| **01. Business Discovery** (Product Manager) | **Frontier** | High-ambiguity Socratic reasoning, edge case discovery, MVP scope reduction. |
+| **02. Technical Design** (Staff Architect) | **Frontier** | Complex trade-offs, security threat modeling, failure modes, data modeling. |
+| **03. Safe Execution** (Senior Engineer) | **Small** | Concrete implementation guided by strict specs; TDD red-green cycle. |
+| **04. Test Validation** (QA Lead) | **Small** | Boilerplate test generation, running assertions against spec contracts. |
+| **05. Code Review & Governance** (Gatekeeper) | **Frontier** | Dual alignment audit, security vulnerability detection, AST boundary checks. |
+| **06. Maintenance & RCA** (SRE) | **Tiered:** Small for triage; Frontier for 5-Whys RCA | Log extraction via Small tier; root cause diagnosis via Frontier. |
+| **07. Continuous Evaluator** (Quality Arch) | **Small** | Static code smell detection, pattern matching against standards. |
+| **Background Subagents** (Explorer, Docs) | **Small** | File grepping, documentation lookups, AST inspection. |
 
 ---
 
