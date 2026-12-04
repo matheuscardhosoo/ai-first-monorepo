@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T12:10:55Z",
+  "generated_at": "2026-12-04T12:38:31Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -48,7 +48,7 @@
         "Where to look",
         "Model tiers"
       ],
-      "estimated_tokens": 584
+      "estimated_tokens": 608
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",

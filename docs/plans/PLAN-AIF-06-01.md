@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-06-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/6"
 epic_id: "AIF-06"
 spec_id: "AIF-06"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T09:00:00Z"
 locked_files:
@@ -40,7 +40,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified (mcp_server.py is stdio JSON-RPC).
 
 ## 2. Locks
@@ -64,9 +64,9 @@ locked_files:
 | --check detects edit | :: test_check_detects_hand_edit | no |
 
 ## 4. Steps
-- [ ] **Step 1:** Tests (red) — verify: `python3 -m unittest discover -s packages/common/tests`
-- [ ] **Step 2:** servers.json + script — verify: same
-- [ ] **Step 3:** Makefile, AGENTS.md, generated files — verify: `make verify`
+- [x] **Step 1:** Tests (red) — verify: `python3 -m unittest discover -s packages/common/tests`
+- [x] **Step 2:** servers.json + script — verify: same
+- [x] **Step 3:** Makefile, AGENTS.md, generated files — verify: `make verify`
 
 ## 5. Rollback
 ```bash
@@ -76,3 +76,4 @@ make clean
 
 ## Run journal
 - 2026-12-04T09:00Z · implement-issue · plan · plan created · next: write failing tests
+- 2026-12-04T09:30Z · implement-issue · done · all criteria pass; make lint fails pre-existing (ruff, 140 errors on base) · next: PR

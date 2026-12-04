@@ -44,7 +44,7 @@ class SyncMcpConfigsTest(unittest.TestCase):
             env["AI_MCP_EXTRA"] = extra
         return subprocess.run(
             [sys.executable, SCRIPT, "--root", self.root, *args],
-            capture_output=True, text=True, env=env,
+            capture_output=True, text=True, env=env, check=False,
         )
 
     def read(self, rel):

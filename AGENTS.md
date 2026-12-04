@@ -13,6 +13,7 @@ make context DOMAIN=<d>                # pack a domain into text
 make context-budget DOMAIN=<d>         # estimate tokens
 make index-context                     # refresh INDEX.json and MAP.md
 make search-context INTENT="query"     # find the right domain rules
+make install-agents                    # after cloning, or after editing .ai/mcp/servers.json
 ```
 
 ## Hard rules
