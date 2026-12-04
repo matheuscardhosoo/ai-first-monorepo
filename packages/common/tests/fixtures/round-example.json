@@ -1,0 +1,52 @@
+{
+  "round": 1,
+  "max_rounds": 3,
+  "coverage": [
+    {"item": "gates ran", "checked": true, "evidence": "make verify -> all gates passed"},
+    {"item": "product alignment", "checked": true, "evidence": "diff vs issue goal"},
+    {"item": "technical alignment", "checked": true, "evidence": "make check-boundaries"},
+    {"item": "scope and locks", "checked": true, "evidence": "git diff --stat vs locked_files"},
+    {"item": "tests", "checked": true, "evidence": "make test-domain DOMAIN=packages/common"},
+    {"item": "security", "checked": true, "evidence": "no secrets, stdlib only"},
+    {"item": "performance and reliability", "checked": true, "evidence": "no unbounded loops"},
+    {"item": "verdict", "checked": true, "evidence": "script verdict"},
+    {"item": "acceptance re-run", "checked": true, "evidence": "all acceptance commands re-run"},
+    {"item": "full diff read", "checked": true, "evidence": "git diff master...HEAD"}
+  ],
+  "change_risk": {"lines": 120, "files": 3, "domains": 1, "sensitive": false},
+  "findings": [
+    {
+      "id": "pkg/a.py:wrong-result:1a2b3c",
+      "file": "pkg/a.py", "line": 42,
+      "category": "correctness", "severity": "major", "evidence": "traced",
+      "evidence_ref": "pkg/a.py:42 -> pkg/b.py:10 with input []",
+      "fix_effort": "S",
+      "summary": "Empty list returns None instead of 0.",
+      "failure_scenario": "total([]) -> None; caller adds it and crashes.",
+      "fix": "Return 0 for an empty list.",
+      "status": "open"
+    },
+    {
+      "id": "pkg/a.py:naming:4d5e6f",
+      "file": "pkg/a.py", "line": 7,
+      "category": "docs", "severity": "minor", "evidence": "verified",
+      "evidence_ref": "grep -n tmp pkg/a.py -> 7: tmp = load()",
+      "fix_effort": "S",
+      "summary": "Vague variable name.",
+      "failure_scenario": "Readers misread the value.",
+      "fix": "Rename tmp to records.",
+      "status": "open"
+    },
+    {
+      "id": "pkg/c.py:edge-test:7a8b9c",
+      "file": "pkg/c.py", "line": 3,
+      "category": "tests", "severity": "minor", "evidence": "verified",
+      "evidence_ref": "make test-domain -> no test for negative input",
+      "fix_effort": "S",
+      "summary": "No test for negative input.",
+      "failure_scenario": "A regression on negative input goes unnoticed.",
+      "fix": "Add a test with -1.",
+      "status": "open"
+    }
+  ]
+}
