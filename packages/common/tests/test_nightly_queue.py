@@ -207,8 +207,22 @@ class OrderTest(unittest.TestCase):
         fx.add(_issue(13, 32))
         fx.add(_issue(12, 31))
         q = _by_issue(fx.run())
-        self.assertLess(q[13]["order"], q[10]["order"])
-        self.assertLess(q[12]["order"], q[10]["order"])
+        # Both dependencies are picked on separate master-based branches. One branch
+        # cannot hold both, so the dependent issue waits until one of them merges.
+        self.assertIsNotNone(q[12]["order"])
+        self.assertIsNotNone(q[13]["order"])
+        self.assertIsNone(q[10]["order"])
+        self.assertIn("different stacks", q[10]["reason"])
+
+    def test_dependency_list_on_one_stack(self):
+        fx = Fixture()
+        fx.add(_issue(10, 30, body="Depends on #12 and #13."))
+        fx.add(_issue(13, 32, body="Depends on #12."))
+        fx.add(_issue(12, 31))
+        q = _by_issue(fx.run())
+        self.assertEqual([q[12]["order"], q[13]["order"]], [1, 2])
+        self.assertIsNone(q[10]["order"])  # would be depth 3
+        self.assertIn("depth", q[10]["reason"])
 
     def test_dependency_on_closed_issue_is_ignored(self):
         fx = Fixture().add(_issue(10, 30, body="Depends on #3."))
@@ -290,6 +304,20 @@ class ParseTest(unittest.TestCase):
         body = ("Run `make nightly-queue` and `gh api repos/{owner}/{repo}/pulls`. "
                 "Edit `.ai/scripts/x.py`, `Makefile` and `docs/plans/PLAN-<ID>-01.md`.")
         self.assertEqual(nightly_queue.paths_in_body(body), {".ai/scripts/x.py", "Makefile"})
+
+    def test_dependency_phrasings(self):
+        self.assertEqual(nightly_queue.dependencies("Depends on: AIF-22. Spec: SPEC-AIF-12 slice S3. Refs #12."),
+                         ["AIF-22"])
+        self.assertEqual(nightly_queue.dependencies("Depends on: #45 (AIF-29), #48 (AIF-30). Spec: S5."),
+                         ["#45", "AIF-29", "#48", "AIF-30"])
+        self.assertEqual(nightly_queue.dependencies("Run after #12 merges; see #99 later."), ["#12"])
+        self.assertEqual(nightly_queue.dependencies("No links here, see #5."), [])
+
+    def test_paths_only_from_scope_section(self):
+        body = ("## Context to load\n- `AGENTS.md`\n- `.ai/templates/a.md`\n"
+                "## Scope\n1. Edit `.ai/scripts/x.py` and `engine.py`.\n"
+                "## Out of scope\n- `.ai/scripts/y.py`\n")
+        self.assertEqual(nightly_queue.paths_in_body(body), {".ai/scripts/x.py"})
 
 
 if __name__ == "__main__":
