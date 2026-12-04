@@ -337,5 +337,100 @@ class OverlapCheckTest(unittest.TestCase):
         self.assertEqual([w for w in payload["metadata"]["warnings"] if "shared-read" in w], [])
 
 
+class DiffCheckTest(unittest.TestCase):
+    """check-locks --diff BASE: branch-diff paths locked by another plan fail (SPEC-AIF-12 F6)."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        tmp = self._tmp.name
+        self.origin = os.path.join(tmp, "origin.git")
+        _git(tmp, "init", "-q", "--bare", "-b", "master", self.origin)
+        self.root = os.path.join(tmp, "root")
+        self.other = os.path.join(tmp, "other")
+        _git(tmp, "clone", "-q", self.origin, self.root)
+        _git(tmp, "clone", "-q", self.origin, self.other)
+        for cwd in (self.root, self.other):
+            _git(cwd, "config", "user.email", "t@example.com")
+            _git(cwd, "config", "user.name", "t")
+        self.write("packages/x/a.py", "a\n")
+        self.write("packages/x/b.py", "b\n")
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-q", "-m", "init")
+        _git(self.root, "push", "-q", "origin", "HEAD:master")
+        _git(self.root, "fetch", "-q", "origin")
+        _git(self.root, "switch", "-q", "-c", "work")
+        self.registry = check_locks.lock_registry
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def write(self, rel, content):
+        path = os.path.join(self.root, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(content)
+
+    def commit(self, rel, content):
+        self.write(rel, content)
+        _git(self.root, "add", "-A")
+        _git(self.root, "commit", "-q", "-m", f"change {rel}")
+
+    def run_diff(self, base="origin/master", env=None):
+        out, err = io.StringIO(), io.StringIO()
+        patched = {"AI_PLAN_ID": ""}
+        patched.update(env or {})
+        with mock.patch.dict(os.environ, patched, clear=False):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                code = check_locks.LockValidator.main(["--root", self.root, "--diff", base])
+        return code, json.loads(out.getvalue()), err.getvalue()
+
+    def test_diff_path_locked_by_other_plan_fails(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        self.commit("packages/x/a.py", "changed\n")
+        code, payload, _ = self.run_diff()
+        self.assertEqual(code, 1, payload)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["packages/x/a.py"])
+        self.assertIn("PLAN-OTHER-01", payload["violations"][0]["message"])
+        self.assertEqual(payload["violations"][0]["rule"], "Multi-Agent Concurrency Invariant")
+
+    def test_diff_without_locked_paths_passes(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        self.commit("packages/x/b.py", "changed\n")
+        code, payload, _ = self.run_diff()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["metadata"]["diff_paths"], 1)
+
+    def test_lock_of_a_plan_in_the_diff_is_own(self):
+        self.registry.acquire(self.other, "PLAN-MINE-01", ["packages/x/a.py"], branch="work")
+        self.commit("docs/plans/PLAN-MINE-01.md", _plan("completed", _dict_item("packages/x/a.py")))
+        self.commit("packages/x/a.py", "changed\n")
+        code, payload, _ = self.run_diff()
+        self.assertEqual(code, 0, payload)
+
+    def test_ai_plan_id_is_own(self):
+        self.registry.acquire(self.other, "PLAN-MINE-01", ["packages/x/a.py"], branch="work")
+        self.commit("packages/x/a.py", "changed\n")
+        code, payload, _ = self.run_diff(env={"AI_PLAN_ID": "PLAN-MINE-01"})
+        self.assertEqual(code, 0, payload)
+
+    def test_deleted_path_is_checked(self):
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        _git(self.root, "rm", "-q", "packages/x/a.py")
+        _git(self.root, "commit", "-q", "-m", "delete")
+        code, payload, _ = self.run_diff()
+        self.assertEqual(code, 1, payload)
+
+    def test_unknown_base_is_a_violation(self):
+        code, payload, _ = self.run_diff(base="origin/nope")
+        self.assertEqual(code, 1)
+        self.assertIn("origin/nope", payload["violations"][0]["message"])
+
+    def test_no_origin_warns_and_passes(self):
+        _git(self.root, "remote", "remove", "origin")
+        code, payload, err = self.run_diff(base="master")
+        self.assertEqual(code, 0, payload)
+        self.assertIn("origin", err)
+
+
 if __name__ == "__main__":
     unittest.main()

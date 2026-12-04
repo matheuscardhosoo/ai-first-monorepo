@@ -691,5 +691,76 @@ class OverlapTest(OriginTestCase):
         self.assertEqual(overlap("makefile", False, "makefile", False), "conflict")
 
 
+class ConflictsForTest(OriginTestCase):
+    """conflicts_for: other plans' locks that cover the given paths (SPEC-AIF-12 F6, F10)."""
+
+    def conflicts(self, paths, own, **kwargs):
+        return lock_registry.conflicts_for(paths, own, repo=self.b, ttl=0, **kwargs)
+
+    def test_same_path_of_other_plan_conflicts(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        found = self.conflicts(["packages/x/a.py", "packages/x/b.py"], "PLAN-B")
+        self.assertEqual([(c.path, c.record.plan) for c in found], [("packages/x/a.py", "PLAN-A")])
+
+    def test_path_spelling_is_normalized(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        found = self.conflicts(["./Packages/X/a.py"], "PLAN-B")
+        self.assertEqual(len(found), 1)
+
+    def test_directory_lock_covers_path(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/"])
+        self.assertEqual(len(self.conflicts(["packages/x/src/y.py"], "PLAN-B")), 1)
+        self.assertEqual(self.conflicts(["packages/xy/y.py"], "PLAN-B"), [])
+
+    def test_contract_lock_covers_domain(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/__init__.py"])
+        self.assertEqual(len(self.conflicts(["packages/x/src/y.py"], "PLAN-B")), 1)
+
+    def test_same_domain_other_file_is_not_a_conflict(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        self.assertEqual(self.conflicts(["packages/x/b.py"], "PLAN-B"), [])
+
+    def test_own_plan_is_ignored(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        self.assertEqual(self.conflicts(["packages/x/a.py"], "PLAN-A"), [])
+        self.assertEqual(self.conflicts(["packages/x/a.py"], ["PLAN-C", "PLAN-A"]), [])
+
+    def test_no_plan_sees_every_lock(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        self.assertEqual(len(self.conflicts(["packages/x/a.py"], "")), 1)
+
+    def test_expired_lock_is_ignored(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], now="2026-12-04T10:00:00Z")
+        later = datetime(2026, 12, 4, 14, 11, tzinfo=timezone.utc)
+        self.assertEqual(self.conflicts(["packages/x/a.py"], "PLAN-B", now=later), [])
+        sooner = datetime(2026, 12, 4, 14, 9, tzinfo=timezone.utc)
+        self.assertEqual(len(self.conflicts(["packages/x/a.py"], "PLAN-B", now=sooner)), 1)
+
+    def test_registry_is_cached_for_60_seconds(self):
+        clock = [1000.0]
+        def call():
+            return lock_registry.conflicts_for(["packages/x/a.py"], "PLAN-B", repo=self.b, clock=lambda: clock[0])
+        self.assertEqual(call(), [])
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        clock[0] += 59
+        self.assertEqual(call(), [], "a read within 60 s must come from the cache")
+        clock[0] += 2
+        self.assertEqual(len(call()), 1, "a cache older than 60 s must be refreshed")
+        self.assertTrue(os.path.exists(os.path.join(self.b, ".ai", "cache", "lock-registry.json")))
+
+    def test_corrupt_cache_is_refreshed(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        os.makedirs(os.path.join(self.b, ".ai", "cache"))
+        with open(os.path.join(self.b, ".ai", "cache", "lock-registry.json"), "w", encoding="utf-8") as f:
+            f.write("{not json")
+        found = lock_registry.conflicts_for(["packages/x/a.py"], "PLAN-B", repo=self.b)
+        self.assertEqual(len(found), 1)
+
+    def test_unreachable_registry_raises(self):
+        _git(self.b, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        with self.assertRaises(lock_registry.RegistryUnavailable):
+            self.conflicts(["packages/x/a.py"], "PLAN-B")
+
+
 if __name__ == "__main__":
     unittest.main()
