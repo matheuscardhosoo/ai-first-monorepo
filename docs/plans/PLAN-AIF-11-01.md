@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-11-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/11"
 epic_id: "AIF-11"
 spec_id: "AIF-11"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T12:00:00Z"
 locked_files:
@@ -40,7 +40,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Stacked on aif-05 (PR #29); issue text reconciled with current repo (see journal).
 
 ## 2. Locks
@@ -62,10 +62,10 @@ locked_files:
 | install-hooks, commit timing, conflicting plans | manual commands in PR | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** Hook test (red) then after-edit.sh + settings.json (green)
-- [ ] **Step 2:** Move git hook to .githooks/pre-commit, make it cheap; update install-hooks
-- [ ] **Step 3:** AGENTS.md line, stale references
-- [ ] **Step 4:** Prove acceptance criteria and `make verify`
+- [x] **Step 1:** Hook test (red) then after-edit.sh + settings.json (green)
+- [x] **Step 2:** Move git hook to .githooks/pre-commit, make it cheap; update install-hooks
+- [x] **Step 3:** AGENTS.md line, stale references
+- [x] **Step 4:** Prove acceptance criteria and `make verify`
 
 ## 5. Rollback
 ```bash
@@ -75,3 +75,4 @@ make clean
 
 ## Run journal
 - 2026-12-04T12:00Z · implement-issue · plan · Reconciliation: check-agent-docs and check-context-budget exist (hook runs them); AGENTS.md was rewritten (Commands block now has install-agents; add install-hooks, budget 5000 B); .claude/ exists but has no settings.json; docs/plans and tests use stdlib unittest · next: write failing test
+- 2026-12-04T12:30Z · implement-issue · done · all acceptance criteria proven; hook timing 0.23 s without context file, 0.36 s with AGENTS.md; SPEC-002 historical path mention left untouched (not in scope) · next: PR
