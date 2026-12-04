@@ -12,7 +12,7 @@ import sys
 import os
 import argparse
 import json
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 # Ensure sibling packages are importable
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -31,7 +31,7 @@ from agent_evals.datasets import BENCHMARK_INTENTS  # noqa: E402
 from agent_evals.metrics import is_no_match, rank_of_expected  # noqa: E402
 from agentic_validator import BaseAgenticValidator  # noqa: E402
 
-# Overall accuracy threshold: measured 87.5% (28 of 32 intents hit in the top 3 or
+# Top-3 + no-match accuracy threshold: measured 87.5% (28 of 32 intents hit in the top 3 or
 # correctly no-match), rounded down to the nearest 5%. See docs/evals/EVAL-2026-12-04.md.
 # Raise it only when the measured value rises.
 DEFAULT_THRESHOLD: float = 0.85
@@ -99,6 +99,48 @@ def find_regressions(
     return found
 
 
+def load_golden(path: str) -> Tuple[Dict[str, Dict[str, Any]], Optional[str]]:
+    """Read expected.json. Return (golden, error); error is None when the file is usable."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except (OSError, ValueError):
+        return {}, "expected.json is missing or not valid JSON."
+    if not isinstance(data, dict) or not all(isinstance(v, dict) for v in data.values()):
+        return {}, "expected.json is not a JSON object of intent ID -> result object."
+    return data, None
+
+
+def gate_accuracy(current: Dict[str, Dict[str, Any]]) -> Tuple[int, int]:
+    """Count intents whose expected domain is in the top k, or that correctly resolve to no-match."""
+    passed = 0
+    for item in BENCHMARK_INTENTS:
+        entry = current[item.item_id]
+        if item.expected_domain is None:
+            passed += bool(entry.get("no_match"))
+        else:
+            passed += entry["rank"] is not None
+    return passed, len(BENCHMARK_INTENTS)
+
+
+def describe_changes(
+    golden: Dict[str, Dict[str, Any]], current: Dict[str, Dict[str, Any]]
+) -> List[str]:
+    """One line per intent whose rank or no-match result differs between golden and current."""
+    lines: List[str] = []
+    for intent_id in sorted(set(golden) | set(current)):
+        old, new = golden.get(intent_id), current.get(intent_id)
+        if new is None:
+            lines.append(f"{intent_id}: removed")
+        elif old is None:
+            lines.append(f"{intent_id}: new intent, rank {new.get('rank')}")
+        elif old.get("rank") != new.get("rank"):
+            lines.append(f"{intent_id}: rank {old.get('rank')} -> {new.get('rank')}")
+        elif old.get("no_match") != new.get("no_match"):
+            lines.append(f"{intent_id}: no_match {old.get('no_match')} -> {new.get('no_match')}")
+    return lines
+
+
 class RetrievalGatekeeperValidator(BaseAgenticValidator):
     rule_name: str = "AI context retrieval accuracy gatekeeper"
     validator_name: str = "eval_gatekeeper"
@@ -116,43 +158,25 @@ class RetrievalGatekeeperValidator(BaseAgenticValidator):
         self.top_k = getattr(args, "top_k", top_k) if args else top_k
         self.golden_path = golden_path or DEFAULT_GOLDEN_PATH
 
-    def _load_golden(self) -> Optional[Dict[str, Dict[str, Any]]]:
-        try:
-            with open(self.golden_path, "r", encoding="utf-8") as f:
-                return json.load(f)
-        except (OSError, ValueError):
-            return None
-
     def execute_validation(self):
-        total = len(BENCHMARK_INTENTS)
         current = build_golden(self.repo_root, top_k=self.top_k)
-        passed_count = 0
-
-        for item in BENCHMARK_INTENTS:
-            self.checked_count += 1
-            entry = current[item.item_id]
-            if item.expected_domain is None:
-                is_hit = bool(entry.get("no_match"))
-            else:
-                is_hit = entry["rank"] is not None
-            if is_hit:
-                passed_count += 1
+        passed_count, total = gate_accuracy(current)
+        self.checked_count += total
 
         accuracy = (passed_count / total) if total > 0 else 0.0
-        self.metadata["accuracy"] = round(accuracy, 4)
+        self.metadata["top3_or_no_match_accuracy"] = round(accuracy, 4)
         self.metadata["threshold"] = self.threshold
         self.metadata["passed_queries"] = passed_count
         self.metadata["total_queries"] = total
 
-        golden = self._load_golden()
-        if golden is None:
+        golden, error = load_golden(self.golden_path)
+        if error is not None:
             self.add_violation(
                 file=os.path.relpath(self.golden_path, self.repo_root),
                 rule="Golden Regression Gate",
-                message="expected.json is missing or not valid JSON.",
+                message=error,
                 fix="Run 'make eval-accept' and commit the result with a PR note.",
             )
-            golden = {}
         for reg in find_regressions(golden, current):
             self.add_violation(
                 file=os.path.relpath(self.golden_path, self.repo_root),
@@ -172,7 +196,7 @@ class RetrievalGatekeeperValidator(BaseAgenticValidator):
             self.add_violation(
                 file="INDEX.json",
                 rule="Accuracy Threshold Gate",
-                message=f"Overall retrieval accuracy {accuracy*100:.1f}% below required threshold {self.threshold*100:.1f}%.",
+                message=f"Top-3 + no-match accuracy {accuracy*100:.1f}% below required threshold {self.threshold*100:.1f}%.",
                 fix="Run 'make index-context' and audit domain keywords.",
             )
 
@@ -190,14 +214,38 @@ def run_gatekeeper(
     return validator.run()
 
 
-def accept(repo_root: str, golden_path: Optional[str] = None, top_k: int = 3) -> int:
-    """Rewrite expected.json from the current results."""
+def accept(
+    repo_root: str,
+    golden_path: Optional[str] = None,
+    top_k: int = 3,
+    threshold: float = DEFAULT_THRESHOLD,
+    force: bool = False,
+) -> int:
+    """Rewrite expected.json from the current results.
+
+    Prints every rank change first. Refuses (exit 1, file untouched) when the
+    current run is below the gate threshold, unless force is True.
+    """
     path = golden_path or DEFAULT_GOLDEN_PATH
-    golden = build_golden(repo_root, top_k=top_k)
+    current = build_golden(repo_root, top_k=top_k)
+    old, _ = load_golden(path)
+    changes = describe_changes(old, current)
+    for line in changes:
+        print(f"[eval-accept] {line}")
+    if not changes:
+        print("[eval-accept] No rank changes.")
+    passed, total = gate_accuracy(current)
+    accuracy = passed / total if total else 0.0
+    if accuracy < threshold and not force:
+        print(
+            f"[eval-accept] Refused: top-3 + no-match accuracy {accuracy*100:.1f}% is below "
+            f"the threshold {threshold*100:.1f}%. Fix the ranking, or pass --force."
+        )
+        return 1
     with open(path, "w", encoding="utf-8") as f:
-        json.dump(golden, f, indent=2, sort_keys=True)
+        json.dump(current, f, indent=2, sort_keys=True)
         f.write("\n")
-    print(f"[eval-accept] Wrote {len(golden)} intents to {os.path.relpath(path, repo_root)}")
+    print(f"[eval-accept] Wrote {len(current)} intents to {os.path.relpath(path, repo_root)}")
     print(f"[eval-accept] {ACCEPT_REMINDER}")
     return 0
 
@@ -208,10 +256,17 @@ def main(args: Optional[List[str]] = None) -> int:
     parser.add_argument("--top-k", type=int, default=3, help="Top-K search results to evaluate (default: 3)")
     parser.add_argument("--golden", type=str, default=None, help="Path to expected.json")
     parser.add_argument("--accept", action="store_true", help="Rewrite expected.json from current results")
+    parser.add_argument("--force", action="store_true", help="With --accept: write even below the threshold")
     parsed = parser.parse_args(args)
 
     if parsed.accept:
-        return accept(parsed.root or repo_root, golden_path=parsed.golden, top_k=parsed.top_k)
+        return accept(
+            parsed.root or repo_root,
+            golden_path=parsed.golden,
+            top_k=parsed.top_k,
+            threshold=parsed.threshold,
+            force=parsed.force,
+        )
 
     threshold = 1.0 if parsed.strict else parsed.threshold
     validator = RetrievalGatekeeperValidator(

@@ -58,6 +58,9 @@ locked_files:
   - path: "docs/evals/EVAL-2026-12-04.md"
     mode: "exclusive"
     acquired_at: "2026-12-04T13:00:00Z"
+  - path: "AGENTS.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-04T15:30:00Z"
   - path: "INDEX.json"
     mode: "exclusive"
     acquired_at: "2026-12-04T13:00:00Z"
@@ -108,3 +111,5 @@ make clean
 - 2026-12-04T13:40Z · implement-issue · steps 1-4 · engine best_score, 32 intents, new metrics, golden gate, eval-accept, docs · failures recorded (INTENT-009, 010, 012, 014 miss top 3); thresholds set: gate 85% (measured 87.5%), eval 70% (measured 71.9%) · next: make verify, PR
 - 2026-12-04T13:45Z · implement-issue · golden · editing agent-evals AGENTS.md (stale metric text) moved INTENT-015 rank 2->3 and INTENT-013 3->2; expected.json re-accepted, disclosed in PR · next: make verify
 - 2026-12-04T13:50Z · implement-issue · locks · added router_traversal.py (needs best_score passthrough) to locked_files after the fact · next: PR
+- 2026-12-04T15:00Z · implement-issue · review fixes · rebased on master (PR 30 merged; intent IDs shifted +1 after ISSUE-33 INTENT-009); fixing 6 code-review findings within existing locks · next: failing tests
+- 2026-12-04T15:45Z · implement-issue · review fixes · 6 failing tests then green; verify runs eval-gate (CI); gate metric renamed top3_or_no_match_accuracy; non-object expected.json is a violation; eval-accept prints rank changes and refuses below threshold without --force; report shows positives below NO_MATCH_SCORE (41.4%); INTENT-016 regression fixed at the source by stating the sign-off order in root AGENTS.md rule 6 (AGENTS.md added to locks); threshold 0.85 and existing golden ranks unchanged, only INTENT-009 added; 1 fix attempt (mypy) · next: PR

@@ -31,6 +31,10 @@
     "rank": 1,
     "top1_domain": "packages/agent-evals"
   },
+  "INTENT-009": {
+    "rank": 1,
+    "top1_domain": "root"
+  },
   "INTENT-010": {
     "rank": null,
     "top1_domain": "root"

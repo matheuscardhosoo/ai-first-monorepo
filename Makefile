@@ -61,7 +61,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs lint type-check test ## Run every gate; exits non-zero on any failure
+verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean

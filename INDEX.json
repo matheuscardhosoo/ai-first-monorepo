@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T13:23:39Z",
+  "generated_at": "2026-12-04T13:37:08Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -16,8 +16,10 @@
         "<domain>/AGENTS.md",
         "CONVENTIONS.md",
         "Commands",
+        "Epic",
         "GITHUB.md",
         "MAP.md",
+        "Spec",
         "__init__.py",
         "any",
         "api.go",
@@ -38,9 +40,7 @@
         "monorepo",
         "packages/",
         "product_approved",
-        "ready",
-        "tech_approved",
-        "unsupervised"
+        "ready"
       ],
       "sections": [
         "Overview & Architecture",
@@ -49,7 +49,7 @@
         "Where to look",
         "Model tiers"
       ],
-      "estimated_tokens": 633
+      "estimated_tokens": 659
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",

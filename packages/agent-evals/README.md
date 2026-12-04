@@ -53,7 +53,7 @@ Every reported number is measured. The package computes no cost or time-saving f
 - **Top-1:** the primary domain equals the expected domain or an acceptable domain.
 - **Top-3:** an acceptable domain appears in the top 3 results.
 - **MRR:** mean of 1/rank of the first acceptable domain (0 when absent).
-- **No-match accuracy:** a negative intent (`expected_domain = None`) is correct when the engine's `best_score` is below `NO_MATCH_SCORE` (0.45, just under the lowest `best_score` of the 8 original intents).
+- **No-match accuracy:** a negative intent (`expected_domain = None`) is correct when the engine's `best_score` is below `NO_MATCH_SCORE` (0.45, just under the lowest `best_score` of the 8 original intents). The report also prints the share of positive intents below this cutoff, because harder positive questions can score under it too.
 - **Per-category accuracy:** Keyword, Paraphrase, Cross-domain, Governance, Negative.
 
 ### 2.2 Token reduction and tokens saved per query
@@ -65,7 +65,7 @@ The baseline is a **simulated raw traversal** (`raw_traversal.py`). It is a scri
 Wall-clock time of each retrieval call, in ms. The report prints the measured ratio, even when the router is slower.
 
 ### 2.4 Golden regression gate
-`expected.json` stores, for each intent ID, the accepted top-1 domain and the rank of the expected domain. `make eval-gate` fails with a JSON violation (intent ID, expected vs got) when a rank gets worse. Rank `null` means "not in the top 3". Update the file only when the new ranking is the wanted one and the PR says why: `make eval-accept`.
+`expected.json` stores, for each intent ID, the accepted top-1 domain and the rank of the expected domain. `make eval-gate` fails with a JSON violation (intent ID, expected vs got) when a rank gets worse. Rank `null` means "not in the top 3". A non-object file is a violation, not a crash. Update the file only when the new ranking is the wanted one and the PR says why: `make eval-accept`.
 
 ---
 
@@ -92,10 +92,10 @@ PYTHONPATH="packages/agent-evals:packages/context-router" python3 packages/agent
 ```
 
 ### 3.2 Run Quality Gatekeeper
-Enforces the overall accuracy threshold (default 85%) and the golden file `expected.json`:
+Enforces the top-3 + no-match accuracy threshold (default 85%; top-3 hits plus correct no-matches, not the top-1 "overall accuracy" of `make eval`) and the golden file `expected.json`. `make verify`, and so CI, runs it:
 ```bash
 make eval-gate
-make eval-accept   # rewrite expected.json; commit with a PR note
+make eval-accept   # print rank changes, rewrite expected.json; refuses below the threshold (gatekeeper.py --accept --force overrides)
 # Or strict 100% threshold:
 PYTHONPATH="packages/agent-evals:packages/context-router" python3 packages/agent-evals/agent_evals/gatekeeper.py --strict
 ```
