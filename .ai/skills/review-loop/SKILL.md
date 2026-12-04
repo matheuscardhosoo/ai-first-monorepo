@@ -14,7 +14,7 @@ No agent decides the loop state or the verdict by judgment. Two scripts do:
 ## Inputs
 - The issue (with `ready`), the draft PR number, the PR base branch, and the plan `docs/plans/PLAN-<ID>-01.md`.
 - Loop state lives on the branch: the plan's `## Review rounds` section and `docs/plans/PLAN-<ID>-01.reviews.json` (the source of truth for findings). A resumed run reads both and continues.
-- Settings: `max_rounds` = 3. The reviewer model is a setting (`docs/ops/nightly.md` once it exists); it is stronger than the implementer when possible and never below Sonnet.
+- Settings: `max_rounds` = 3. The reviewer model is a setting (`docs/ops/nightly.md`); it is stronger than the implementer when possible and never below Sonnet.
 
 ## Checklist
 ```

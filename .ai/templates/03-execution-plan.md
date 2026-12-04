@@ -6,6 +6,9 @@ spec_id: "" # optional: SPEC-[000]
 status: "pending" # pending | in_progress | completed | failed | rolled_back
 agent_id: "[agent identifier, e.g. claude-sonnet-worker-01]"
 created_at: "YYYY-MM-DDTHH:MM:SSZ"
+last_checkpoint: "" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
+resume_count: 0 # times a later run resumed this plan; max 3, then NEEDS-HUMAN
+fix_attempts: 0 # fix attempts for the current failure; circuit breaker at 2
 locked_files:
   - path: "packages/domain/src/index.ts"
     mode: "exclusive" # exclusive | shared-read
@@ -37,6 +40,13 @@ git stash            # or: git checkout -- <locked paths>
 make clean
 # then set status: failed (or rolled_back) to release the locks
 ```
+
+## Checkpoint
+<!-- Rewritten after every commit (nightly-run → Checkpoint protocol). A resumed run starts here. -->
+- Last finished step:
+- Next step:
+- Open failure and hypothesis:
+- Open questions (posted on the issue):
 
 ## Review rounds
 <!-- Filled by the review-loop skill. One line per round; a resumed run reads it and continues. -->

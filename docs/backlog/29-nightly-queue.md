@@ -9,7 +9,7 @@
 ## Context to load
 - `.ai/scripts/check-locks.py` (how plan frontmatter is read)
 - `.ai/templates/03-execution-plan.md`
-- `.ai/skills/GITHUB.md` (section "If `gh` cannot reach GitHub": REST only)
+- `.ai/skills/GITHUB.md` (section "Cloud sandbox (REST only)")
 - `packages/common/tests/test_check_locks.py` (test pattern)
 
 ## Scope
