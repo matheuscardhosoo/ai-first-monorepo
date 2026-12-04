@@ -35,6 +35,13 @@ class TestContextSearchEngine(unittest.TestCase):
         self.assertGreater(top_match["score"], 0.3)
         self.assertIn("packages/auth/AGENTS.md", top_match["file_path"])
 
+    def test_best_score_present(self):
+        self.engine.build_index()
+        res = self.engine.search("Implement auth middleware", top_k=3)
+        self.assertEqual(res["best_score"], res["results"][0]["score"])
+        empty = self.engine.search("Implement auth middleware", top_k=3, domain_filter="no/such/domain")
+        self.assertEqual(empty["best_score"], 0.0)
+
     def test_database_search(self):
         self.engine.build_index()
         search_res = self.engine.search("PostgreSQL connection pool and transactions", top_k=3)

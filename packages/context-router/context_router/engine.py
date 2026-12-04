@@ -691,6 +691,7 @@ class ContextSearchEngine:
         return {
             "query": query_clean,
             "primary_domain": primary_domain,
+            "best_score": top_results[0]["score"] if top_results else 0.0,
             "top_k": top_k,
             "root_governance": root_gov,
             "dependencies": dependencies,
