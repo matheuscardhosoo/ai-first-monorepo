@@ -23,6 +23,10 @@ check-locks: ## Audit docs/plans/ to detect active file locks and conflicts
 check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
 	@python3 .ai/scripts/check-boundaries.py
 
+.PHONY: check-context-budget
+check-context-budget: ## Check AGENTS.md files stay inside their size budget
+	@python3 .ai/scripts/check-context-budget.py
+
 .PHONY: check-agent-docs
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
@@ -49,7 +53,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries check-agent-docs lint type-check test ## Run every gate; exits non-zero on any failure
+verify: check-locks check-boundaries check-agent-docs check-context-budget lint type-check test ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean

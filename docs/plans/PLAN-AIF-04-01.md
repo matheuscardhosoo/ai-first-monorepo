@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-04-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/4"
 epic_id: "AIF-04"
 spec_id: "AIF-04"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T00:10:00Z"
 locked_files:
@@ -37,7 +37,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue #4 has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified (`BaseAgenticValidator`, as used by `check-agent-docs.py`).
 
 ## 2. Locks
@@ -61,10 +61,10 @@ locked_files:
 | Other criteria | shell commands in the PR body | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** Write the budget check test (red) — verify: `python3 -m unittest packages/common/tests/test_check_context_budget.py`
-- [ ] **Step 2:** Add `check-context-budget.py` and the Makefile target (green) — verify: same
-- [ ] **Step 3:** Create `docs/sdlc.md`, rewrite `AGENTS.md`, update cost doc — verify: `make check-context-budget`
-- [ ] **Step 4:** `make index-context`, then `make verify`
+- [x] **Step 1:** Write the budget check test (red) — verify: `python3 -m unittest packages/common/tests/test_check_context_budget.py`
+- [x] **Step 2:** Add `check-context-budget.py` and the Makefile target (green) — verify: same
+- [x] **Step 3:** Create `docs/sdlc.md`, rewrite `AGENTS.md`, update cost doc — verify: `make check-context-budget`
+- [x] **Step 4:** `make index-context`, then `make verify`
 
 ## 5. Rollback
 ```bash
@@ -74,3 +74,4 @@ make clean
 
 ## Run journal
 - 2026-12-04T00:10Z · implement-issue · plan · plan written · next: step 1
+- 2026-12-04T00:40Z · implement-issue · done · check passes; test_gatekeeper_pass regressed after slimming (fix attempt 1: added SDLC/lock keywords to root Where-to-look line, passes) · next: PR
