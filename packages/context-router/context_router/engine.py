@@ -382,42 +382,38 @@ class ContextSearchEngine:
 
     def _get_root_governance(self) -> Dict[str, Any]:
         """
-        Retrieve Universal Root Governance and monorepo architectural invariants
-        directly from the root AGENTS.md document.
+        Read the root governance from the live root AGENTS.md: the `# ` title, the first
+        paragraph after it, and the numbered items under `## Hard rules`.
+        Nothing is hard-coded, so the block cannot drift from the file.
         """
         root_agents_path = os.path.join(self.repo_root, "AGENTS.md")
-        root_summary = (
-            "Canonical Source of Truth (SOT) defining monorepo topology, dual-grilling SDLC state "
-            "machines, multi-agent file locks, and polyglot command guardrails."
-        )
-
-        invariants = [
-            "Unidirectional Dependency: apps/ may import from packages/; packages/ must NEVER import from apps/.",
-            "Encapsulation: Packages interact only via declared public contracts; deep internal imports are prohibited.",
-            "No Circular Dependencies: Circular imports between packages will be rejected.",
-            "Dual-Grilling SDLC: PO gate (product_approved) before tech design; Lead Architect gate (tech_approved) before code.",
-            "Concurrency & Lock Engine: Audit locks with 'make check-locks' before modifying files; halt on conflict.",
-            "Cost & Execution Guardrails: Anti-flailing circuit breaker (max 2 test fix attempts); bounded tool execution; strict typing.",
-        ]
+        title = ""
+        summary = ""
+        invariants: List[str] = []
 
         if os.path.exists(root_agents_path):
             with open(root_agents_path, "r", encoding="utf-8") as f:
                 root_text = f.read()
-            match = re.search(r"## 1\.\s+Core Architecture & Monorepo Topology\s*\n(.*?)(?=\n## 2\.|\Z)", root_text, re.DOTALL)
-            if match:
-                inv_text = match.group(1).strip()
-                parsed_invariants = [
+
+            title_match = re.search(r"^# (.+)$", root_text, re.MULTILINE)
+            if title_match:
+                title = title_match.group(1).strip()
+                after_title = root_text[title_match.end():].strip()
+                if not after_title.startswith("#"):
+                    summary = " ".join(after_title.split("\n\n", 1)[0].split())
+
+            rules_match = re.search(r"^## Hard rules[ \t]*\n(.*?)(?=^## |\Z)", root_text, re.MULTILINE | re.DOTALL)
+            if rules_match:
+                invariants = [
                     re.sub(r"^\d+\.\s+", "", line).strip()
-                    for line in inv_text.splitlines()
-                    if re.match(r"^\d+\.\s+\*\*", line)
+                    for line in rules_match.group(1).splitlines()
+                    if re.match(r"^\d+\.\s+", line)
                 ]
-                if parsed_invariants:
-                    invariants = parsed_invariants
 
         return {
             "source": "AGENTS.md",
-            "title": "Universal AI Agent Specification",
-            "summary": root_summary,
+            "title": title,
+            "summary": summary,
             "invariants": invariants,
         }
 
@@ -620,11 +616,11 @@ class ContextSearchEngine:
         synth_lines = [
             "### Universal Root Governance (Always-On SOT: AGENTS.md)",
             f"> **Source:** `{root_gov['source']}` | **Status:** Authoritative Global Invariants",
-            "",
-            "**Core Monorepo Invariants:**",
         ]
-        for inv in root_gov["invariants"]:
-            synth_lines.append(f"- {inv}")
+        if root_gov["invariants"]:
+            synth_lines.extend(["", "**Core Monorepo Invariants:**"])
+            for inv in root_gov["invariants"]:
+                synth_lines.append(f"- {inv}")
 
         # Active Session Artifacts Section (if present)
         if session_artifacts:
