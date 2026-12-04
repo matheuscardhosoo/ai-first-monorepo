@@ -26,7 +26,7 @@
       "default": true,
       "command": "python3",
       "args": [
-        "packages/context-router/context_router/mcp_server.py"
+        "${REPO_ROOT}/packages/context-router/context_router/mcp_server.py"
       ],
       "description": "High-performance hybrid discovery and retrieval routing layer for distributed AGENTS.md files."
     },

@@ -2,7 +2,7 @@
   "mcpServers": {
     "context-router": {
       "args": [
-        "packages/context-router/context_router/mcp_server.py"
+        "${workspaceFolder}/packages/context-router/context_router/mcp_server.py"
       ],
       "command": "python3"
     }
