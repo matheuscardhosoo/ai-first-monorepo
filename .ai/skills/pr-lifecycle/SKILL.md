@@ -17,23 +17,7 @@ Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. The agent mak
 ```
 
 ## 1. Open the PR
-If a PR for the branch exists (`gh pr list --head <branch> --json number`), use it. Otherwise create it with this body:
-```markdown
-Closes #<n>
-
-## What changed
-<2–5 bullets; paths>
-
-## Acceptance criteria
-- [x] `<command>` → <last lines of output>
-- [x] ...
-
-## Behaviors covered
-@B-<epic>-<n> → `<test file>::<test name>`
-
-## Follow-ups (out of scope)
-- <item> (issue #<m> or "not filed")
-```
+If a PR for the branch exists (`gh pr list --head <branch> --json number`), use it. Otherwise write the body: fill `.ai/templates/06-pull-request.md`. Keep every section in order; a section may hold `N/A — <reason>`. Drop the `Stacked on` line unless the branch is stacked. Run `make check-pr-body BODY=<tmp.md>` before `gh pr create` or `gh pr edit`; fix every violation it reports.
 Command: `gh pr create --base master --title "<ISSUE-ID>: <summary>" --body-file <tmp.md>`. Open as `--draft` if any acceptance item is still failing; say which one.
 
 ## 2. CI

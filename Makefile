@@ -41,6 +41,15 @@ check-context-budget: ## Check AGENTS.md files stay inside their size budget
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
 
+.PHONY: check-pr-body
+check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file>)
+	@if [ -z "$(BODY)" ]; then echo "Error: BODY variable not set. E.g. make check-pr-body BODY=/tmp/body.md"; exit 2; fi
+	@python3 .ai/scripts/check-pr-body.py "$(BODY)"
+
+.PHONY: check-pr-template-sync
+check-pr-template-sync: ## Check .github/pull_request_template.md is a copy of .ai/templates/06-pull-request.md
+	@python3 .ai/scripts/check-pr-body.py --check-template-sync
+
 .PHONY: install-agents
 install-agents: ## Generate MCP configs for Claude Code, Cursor and Gemini from .ai/mcp/servers.json
 	@python3 .ai/scripts/sync-mcp-configs.py
@@ -71,7 +80,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
