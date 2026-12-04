@@ -91,7 +91,11 @@ class NormalizeTest(unittest.TestCase):
         self.assertEqual(lock_registry.normalize_lock_path("./Packages/X/a.py"), "Packages/X/a.py")
 
     def test_rejects_paths_outside_the_repo(self):
-        for bad in ["/etc/passwd", "C:/x/a.py", "../a.py", "packages/../../a.py", ".git/config", ".", "", "  "]:
+        for bad in [
+            "/etc/passwd", "C:/x/a.py", "../a.py", "packages/../../a.py", ".git/config", ".", "", "  ",
+            # Review finding 6: a .git segment anywhere, in any case.
+            "packages/x/.git/config", "apps/web/.GIT/HEAD", "vendor/.git",
+        ]:
             with self.subTest(path=bad):
                 with self.assertRaises(lock_registry.LockPathError):
                     lock_registry.normalize_lock_path(bad)
@@ -220,6 +224,88 @@ class RegistryTest(OriginTestCase):
         with self.assertRaises(lock_registry.RegistryUnavailable):
             lock_registry.acquire(self.a, "PLAN-A", ["Makefile"])
 
+    def local_refs(self, repo):
+        return subprocess.run(
+            ["git", "for-each-ref", "--format=%(refname)"], cwd=repo, check=True, capture_output=True, text=True
+        ).stdout
+
+    def test_read_writes_no_local_ref(self):
+        """Review finding 2: a read must not write refs that worktrees of one clone share."""
+        lock_registry.acquire(self.b, "PLAN-B", ["packages/x/b.py"])
+        before = self.local_refs(self.a)
+        entries = lock_registry.read_registry(self.a)
+        self.assertEqual(sorted(entries), ["refs/ai-locks/packages__x__b.py"])
+        self.assertEqual(entries["refs/ai-locks/packages__x__b.py"].record.plan, "PLAN-B")
+        self.assertEqual(self.local_refs(self.a), before)
+
+    def test_concurrent_reads_in_one_clone_succeed(self):
+        """Review finding 2: parallel checks in one clone (two worktrees) never see origin as down."""
+        lock_registry.acquire(self.b, "PLAN-B", ["packages/x/b.py", "packages/x/c.py"])
+        errors = []
+
+        def read():
+            try:
+                lock_registry.read_registry(self.a)
+            except Exception as exc:  # noqa: BLE001 - the test records any failure
+                errors.append(repr(exc))
+
+        for _ in range(3):
+            threads = [threading.Thread(target=read) for _ in range(8)]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join(timeout=60)
+        self.assertEqual(errors, [])
+
+    def test_push_timeout_after_server_applied_reports_acquired(self):
+        """Review finding 3: the push reached origin, then the client timed out."""
+        real_push = lock_registry._atomic_push
+
+        def applied_then_timeout(repo, remote, updates):
+            real_push(repo, remote, updates)
+            raise lock_registry.RegistryTimeout("git push timed out after 10 s")
+
+        with mock.patch.object(lock_registry, "_atomic_push", applied_then_timeout):
+            result = lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py", "Makefile"])
+        self.assertEqual(result.added, ["Makefile", "packages/x/a.py"])
+        self.assertEqual(self.plans_holding(), ["PLAN-A"])
+
+    def test_push_timeout_before_server_applied_says_not_applied(self):
+        def timeout_only(repo, remote, updates):
+            raise lock_registry.RegistryTimeout("git push timed out after 10 s")
+
+        with mock.patch.object(lock_registry, "_atomic_push", timeout_only):
+            with self.assertRaises(lock_registry.RegistryUnavailable) as ctx:
+                lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        self.assertIn("not applied", str(ctx.exception))
+        self.assertEqual(self.remote_refs(), [])
+
+    def test_release_timeout_after_server_applied_reports_released(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        real_push = lock_registry._atomic_push
+
+        def applied_then_timeout(repo, remote, updates):
+            real_push(repo, remote, updates)
+            raise lock_registry.RegistryTimeout("git push timed out after 10 s")
+
+        with mock.patch.object(lock_registry, "_atomic_push", applied_then_timeout):
+            self.assertEqual(lock_registry.release(self.a, "PLAN-A"), ["packages/x/a.py"])
+        self.assertEqual(self.remote_refs(), [])
+
+    def deny_lock_pushes(self):
+        hook = os.path.join(self.origin, "hooks", "pre-receive")
+        with open(hook, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\necho 'refs/ai-locks is protected by policy' >&2\nexit 1\n")
+        os.chmod(hook, 0o755)
+
+    def test_server_rejection_is_not_reported_as_unreachable(self):
+        """Review finding 4: a server rule that rejects the push names the real reason."""
+        self.deny_lock_pushes()
+        with self.assertRaises(lock_registry.PushRejected) as ctx:
+            lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        self.assertNotIsInstance(ctx.exception, lock_registry.RegistryUnavailable)
+        self.assertIn("pre-receive hook declined", str(ctx.exception))
+
     def test_invalid_path_acquires_nothing(self):
         with self.assertRaises(lock_registry.LockPathError):
             lock_registry.acquire(self.a, "PLAN-A", ["Makefile", "../outside.py"])
@@ -265,7 +351,19 @@ class CliTest(OriginTestCase):
         _git(self.a, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
         result = self.run_cli(ACQUIRE, self.a, "PLAN-A-01")
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("AI_LOCKS_OFFLINE", result.stderr)
+        self.assertIn("unreachable", result.stderr)
+        self.assertIn("no lock was changed", result.stderr)
+
+    def test_server_rejection_message_names_the_reason(self):
+        self.write_plan(self.a, "PLAN-A-01", ["packages/x/a.py"])
+        hook = os.path.join(self.origin, "hooks", "pre-receive")
+        with open(hook, "w", encoding="utf-8") as f:
+            f.write("#!/bin/sh\nexit 1\n")
+        os.chmod(hook, 0o755)
+        result = self.run_cli(ACQUIRE, self.a, "PLAN-A-01")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("rejected", result.stderr)
+        self.assertNotIn("unreachable", result.stderr)
 
     def test_missing_plan_is_an_error(self):
         result = self.run_cli(ACQUIRE, self.a, "PLAN-NOPE-01")
