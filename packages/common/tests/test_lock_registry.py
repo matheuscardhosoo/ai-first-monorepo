@@ -10,6 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPTS = os.path.join(REPO_ROOT, ".ai", "scripts")
@@ -179,6 +180,22 @@ class RegistryTest(OriginTestCase):
         with self.assertRaises(lock_registry.LockConflict):
             lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py", "packages/x/b.py", "packages/x/c.py"])
         self.assertEqual(self.plans_holding(), ["PLAN-B"])
+        self.assertEqual(self.remote_refs(), ["refs/ai-locks/packages__x__b.py"])
+
+    def test_race_lost_mid_push_leaves_no_ref(self):
+        """B locks b.py after A read the registry: A's push must change nothing."""
+        lock_registry.acquire(self.b, "PLAN-B", ["packages/x/b.py"])
+        real_read = lock_registry.read_registry
+        calls = []
+
+        def stale_then_real(repo, remote="origin"):
+            calls.append(repo)
+            return {} if len(calls) == 1 else real_read(repo, remote)
+
+        with mock.patch.object(lock_registry, "read_registry", stale_then_real):
+            with self.assertRaises(lock_registry.LockConflict) as ctx:
+                lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py", "packages/x/b.py", "packages/x/c.py"])
+        self.assertEqual(ctx.exception.holder.plan, "PLAN-B")
         self.assertEqual(self.remote_refs(), ["refs/ai-locks/packages__x__b.py"])
 
     def test_reacquire_renews_and_adds(self):

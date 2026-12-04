@@ -16,8 +16,18 @@ help: ## Display available commands
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  $(CYAN)%-20s$(RESET) %s\n", $$1, $$2}'
 
 .PHONY: check-locks
-check-locks: ## Audit docs/plans/ to detect active file locks and conflicts
+check-locks: ## Audit docs/plans/ and origin's lock registry for file lock conflicts
 	@python3 .ai/scripts/check-locks.py
+
+.PHONY: lock-acquire
+lock-acquire: ## Lock a plan's locked_files in origin's refs/ai-locks/* (usage: make lock-acquire PLAN=PLAN-AIF-21-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-acquire PLAN=PLAN-AIF-21-01"; exit 2; fi
+	@python3 .ai/scripts/lock-acquire.py "$(PLAN)"
+
+.PHONY: lock-release
+lock-release: ## Release every registry lock of a plan (usage: make lock-release PLAN=PLAN-AIF-21-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-release PLAN=PLAN-AIF-21-01"; exit 2; fi
+	@python3 .ai/scripts/lock-release.py "$(PLAN)"
 
 .PHONY: check-boundaries
 check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
