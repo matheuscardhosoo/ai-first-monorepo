@@ -24,11 +24,11 @@ In an autonomous multi-agent monorepo, AI software engineers need to discover lo
                                     │
                ┌────────────────────┴────────────────────┐
                ▼                                         ▼
-   [Path A: Naive Traversal]                 [Path B: Hybrid Router]
+   [Path A: Simulated Traversal]                 [Path B: Hybrid Router]
    - Recursive directory scan                - Sub-5ms SQLite FTS5 + Dense Vector
    - Regex grep over all files               - Always-on Root Governance
-   - Context window explosion (~4.2k tok)     - Auto-appended Dependencies
-   - Multi-turn tool flailing                - Lean synthesized prompt (~1.1k tok)
+   - Large context window                     - Auto-appended Dependencies
+   - Simulated, not a real agent             - Lean synthesized prompt
                │                                         │
                └────────────────────┬────────────────────┘
                                     │
@@ -38,7 +38,7 @@ In an autonomous multi-agent monorepo, AI software engineers need to discover lo
                       │  - Token Reduction Rate   │
                       │  - First-Pass Accuracy    │
                       │  - Latency / Speedup      │
-                      │  - Time / Dollar Savings  │
+                      │  - Top-3, MRR, no-match   │
                       │  - Git Pre-commit Gate    │
                       └───────────────────────────┘
 ```
@@ -47,34 +47,25 @@ In an autonomous multi-agent monorepo, AI software engineers need to discover lo
 
 ## 2. Tracked Metrics & Methodologies
 
-The evaluation harness measures and outputs four core metrics:
+Every reported number is measured. The package computes no cost or time-saving figure from an assumption.
 
-### 2.1 First-Pass Retrieval Accuracy (%)
-Measures whether the top-1 primary recommended domain matches the ground-truth domain for a given intent:
+### 2.1 Retrieval accuracy
+- **Top-1:** the primary domain equals the expected domain or an acceptable domain.
+- **Top-3:** an acceptable domain appears in the top 3 results.
+- **MRR:** mean of 1/rank of the first acceptable domain (0 when absent).
+- **No-match accuracy:** a negative intent (`expected_domain = None`) is correct when the engine's `best_score` is below `NO_MATCH_SCORE` (0.45, just under the lowest `best_score` of the 8 original intents).
+- **Per-category accuracy:** Keyword, Paraphrase, Cross-domain, Governance, Negative.
 
-$$\text{Accuracy}_{\text{Top-1}} = \frac{\sum_{i=1}^N \mathbb{I}(\text{PrimaryDomain}_i = \text{ExpectedDomain}_i)}{N} \times 100\%$$
-
-- **Top-K Accuracy:** Checks whether the expected domain was present anywhere in the top-K candidate results or acceptable dependency domains.
-
-### 2.2 Token Reduction Rate (%)
-Measures the prompt context size efficiency achieved by the router over raw directory crawling:
-
+### 2.2 Token reduction and tokens saved per query
 $$\text{Token Reduction Rate} = \frac{\text{Tokens}_{\text{raw}} - \text{Tokens}_{\text{router}}}{\text{Tokens}_{\text{raw}}} \times 100\%$$
 
-- **Observed Benchmark:** Achieves **>70% to >85% token reduction**, keeping LLM prompts lean and maximizing prompt cache hit rates.
+The baseline is a **simulated raw traversal** (`raw_traversal.py`). It is a script that mimics a naive agent, not a real agent run. AIF-10 covers real agent runs.
 
-### 2.3 Retrieval Latency & Cycle Time (ms)
-Measures the wall-clock execution time taken to return full context:
-- **Raw Traversal:** ~6ms to 50ms depending on file count and depth.
-- **Hybrid Context Router:** ~2ms to 5ms locally in pure Python standard library.
-- **Speedup Multiplier:** $\frac{T_{\text{raw}}}{T_{\text{router}}}$.
+### 2.3 Retrieval latency
+Wall-clock time of each retrieval call, in ms. The report prints the measured ratio, even when the router is slower.
 
-### 2.4 Prompt Performance & Assistant Time Savings (Google Cloud Framework)
-Translates token and latency savings into concrete engineering productivity KPIs:
-1. **Prompt Dollar Savings:** Based on input context avoided (\$3.00 per 1M input tokens):
-   $$\text{Savings}_{1\text{k queries}} = \left(\frac{\Delta \text{Tokens} \times 1000}{1,000,000}\right) \times \$3.00$$
-2. **Sprint Hours Reclaimed:** Avoiding recursive search tool flailing eliminates ~2 minutes of inference wait and multi-turn correction per agent task. Over a 2-week sprint with 200 agent tasks:
-   $$\text{Hours Reclaimed} = \frac{200 \times 2.0 \text{ min}}{60} \approx 6.7 \text{ hours/sprint}$$
+### 2.4 Golden regression gate
+`expected.json` stores, for each intent ID, the accepted top-1 domain and the rank of the expected domain. `make eval-gate` fails with a JSON violation (intent ID, expected vs got) when a rank gets worse. Rank `null` means "not in the top 3". Update the file only when the new ranking is the wanted one and the PR says why: `make eval-accept`.
 
 ---
 
@@ -101,9 +92,10 @@ PYTHONPATH="packages/agent-evals:packages/context-router" python3 packages/agent
 ```
 
 ### 3.2 Run Quality Gatekeeper
-Enforces that retrieval accuracy meets or exceeds the pass threshold (default: 90%):
+Enforces the overall accuracy threshold (default 85%) and the golden file `expected.json`:
 ```bash
 make eval-gate
+make eval-accept   # rewrite expected.json; commit with a PR note
 # Or strict 100% threshold:
 PYTHONPATH="packages/agent-evals:packages/context-router" python3 packages/agent-evals/agent_evals/gatekeeper.py --strict
 ```
@@ -123,7 +115,7 @@ The gatekeeper runs automatically in:
 1. **Git Pre-commit Hook (`.githooks/pre-commit`):**
    - Automatically re-indexes staged `AGENTS.md` files and stages `INDEX.json` and `MAP.md`.
    - Executes `agent_evals.gatekeeper` only when `AGENTS.md`, `packages/context-router/` or `packages/agent-evals/` is staged.
-   - Rejects the commit if retrieval accuracy drops below 90%.
+   - Rejects the commit if accuracy drops below the threshold or any intent's rank gets worse.
 2. **CI Pull Request Workflows:**
    - Ensures PRs cannot merge if domain boundary relocations break agent discovery.
 

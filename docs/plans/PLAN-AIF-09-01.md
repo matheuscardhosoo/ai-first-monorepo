@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-09-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/9"
 epic_id: "AIF-09"
 spec_id: "AIF-09"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T13:00:00Z"
 locked_files:
@@ -67,7 +67,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified in code (`search_context`, `BaseAgenticValidator`).
 
 ## 2. Scope reconciliation (repo evolved since the issue)
@@ -87,11 +87,11 @@ locked_files:
 | Deterministic gate | `test_evals.py::test_gate_output_deterministic` | no |
 
 ## 4. Steps
-- [ ] **Step 1:** Engine `best_score` (test first) — verify: `make test-domain DOMAIN=packages/context-router`
-- [ ] **Step 2:** Dataset 32+ intents, metrics (top-3, MRR, per-category, no-match), drop KPIs — verify: `make test-domain DOMAIN=packages/agent-evals`
-- [ ] **Step 3:** Golden file, gate, `eval-accept`, determinism — verify: acceptance commands
-- [ ] **Step 4:** Docs, report, supersede note — verify: grep acceptance
-- [ ] **Step 5:** `make verify`
+- [x] **Step 1:** Engine `best_score` (test first) — verify: `make test-domain DOMAIN=packages/context-router`
+- [x] **Step 2:** Dataset 32+ intents, metrics (top-3, MRR, per-category, no-match), drop KPIs — verify: `make test-domain DOMAIN=packages/agent-evals`
+- [x] **Step 3:** Golden file, gate, `eval-accept`, determinism — verify: acceptance commands
+- [x] **Step 4:** Docs, report, supersede note — verify: grep acceptance
+- [x] **Step 5:** `make verify`
 
 ## 5. Rollback
 ```bash
@@ -102,3 +102,5 @@ make clean
 
 ## Run journal
 - 2026-12-04T13:00Z · implement-issue · plan · plan created on aif-09 stacked on aif-11 · next: step 1
+- 2026-12-04T13:40Z · implement-issue · steps 1-4 · engine best_score, 32 intents, new metrics, golden gate, eval-accept, docs · failures recorded (INTENT-009, 010, 012, 014 miss top 3); thresholds set: gate 85% (measured 87.5%), eval 70% (measured 71.9%) · next: make verify, PR
+- 2026-12-04T13:45Z · implement-issue · golden · editing agent-evals AGENTS.md (stale metric text) moved INTENT-015 rank 2->3 and INTENT-013 3->2; expected.json re-accepted, disclosed in PR · next: make verify

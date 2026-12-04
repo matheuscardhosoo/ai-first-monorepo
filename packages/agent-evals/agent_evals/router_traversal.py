@@ -49,6 +49,7 @@ def evaluate_router_traversal(
         "results_count": len(res.get("results", [])),
         "context_tokens": context_tokens,
         "duration_ms": round(duration_ms, 2),
+        "best_score": res.get("best_score", 0.0),
         "confidence_score": res["results"][0]["score"] if res.get("results") else 0.0,
         "has_root_governance": "root_governance" in res,
         "dependencies_count": len(res.get("dependencies", [])),
