@@ -34,9 +34,6 @@ locked_files:
   - path: "packages/agent-evals/README.md"
     mode: "exclusive"
     acquired_at: "2026-12-04T12:00:00Z"
-  - path: "docs/specs/SPEC-002-context-router-resilience.md"
-    mode: "exclusive"
-    acquired_at: "2026-12-04T12:00:00Z"
 ---
 
 # Execution plan: Fix git pre-commit hook and add soft Claude Code hooks
@@ -53,7 +50,7 @@ locked_files:
 | .claude/settings.json, .claude/hooks/after-edit.sh | exclusive | new soft hook |
 | packages/common/tests/test_after_edit_hook.py | exclusive | hook test |
 | Makefile, AGENTS.md | exclusive | install-hooks target and docs line |
-| packages/agent-evals/README.md, docs/specs/SPEC-002-context-router-resilience.md | exclusive | fix stale hook path |
+| packages/agent-evals/README.md | exclusive | fix stale hook path |
 
 ## 3. Test list
 | Acceptance item | Test (file :: name) | Mutation-checked |

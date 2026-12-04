@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# AI-First git pre-commit hook. Install once with `make install-hooks`.
+# Cheap by default: expensive steps run only when the staged files make them relevant.
+set -u
+
+cd "$(git rev-parse --show-toplevel)" || exit 1
+STAGED="$(git diff --cached --name-only)"
+LOG="$(mktemp)"
+trap 'rm -f "$LOG"' EXIT
+
+step() { # step <label> <command...>
+  local label="$1"; shift
+  if "$@" >"$LOG" 2>&1; then
+    echo "pre-commit: $label ok"
+  else
+    echo "pre-commit: $label FAILED (last 30 lines)"
+    tail -n 30 "$LOG"
+    exit 1
+  fi
+}
+
+step check-locks make -s check-locks
+for target in check-agent-docs check-context-budget; do
+  if make -n "$target" >/dev/null 2>&1; then
+    step "$target" make -s "$target"
+  fi
+done
+
+HAS_AGENTS=0
+echo "$STAGED" | grep -qE '(^|/)AGENTS\.md$' && HAS_AGENTS=1
+
+if [ "$HAS_AGENTS" = 1 ]; then
+  step index-context make -s index-context
+  git add INDEX.json MAP.md
+fi
+
+if [ "$HAS_AGENTS" = 1 ] || echo "$STAGED" | grep -qE '^packages/(context-router|agent-evals)/'; then
+  step eval-gate make -s eval-gate
+else
+  echo "pre-commit: eval-gate skipped (no context file staged)"
+fi
+exit 0

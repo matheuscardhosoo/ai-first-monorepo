@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T12:38:31Z",
+  "generated_at": "2026-12-04T13:11:06Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -39,7 +39,8 @@
         "packages/",
         "product_approved",
         "ready",
-        "tech_approved"
+        "tech_approved",
+        "unsupervised"
       ],
       "sections": [
         "Overview & Architecture",
@@ -48,7 +49,7 @@
         "Where to look",
         "Model tiers"
       ],
-      "estimated_tokens": 608
+      "estimated_tokens": 633
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",
