@@ -30,6 +30,15 @@ HAS_AGENTS=0
 echo "$STAGED" | grep -qE '(^|/)AGENTS\.md$' && HAS_AGENTS=1
 
 if [ "$HAS_AGENTS" = 1 ]; then
+  # index-context reads AGENTS.md from disk, so unstaged edits would leak into the
+  # committed INDEX.json/MAP.md. Refuse instead of committing a mismatched index.
+  UNSTAGED="$(git diff --name-only | grep -E '(^|/)AGENTS\.md$' || true)"
+  if [ -n "$UNSTAGED" ]; then
+    echo "pre-commit: index-context FAILED: AGENTS.md has unstaged changes:"
+    echo "$UNSTAGED"
+    echo "Stage them (git add) or stash them, then commit again."
+    exit 1
+  fi
   step index-context make -s index-context
   git add INDEX.json MAP.md
 fi

@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-11-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/11"
 epic_id: "AIF-11"
 spec_id: "AIF-11"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T12:00:00Z"
 locked_files:
@@ -86,3 +86,4 @@ make clean
 - 2026-12-04T12:00Z · implement-issue · plan · Reconciliation: check-agent-docs and check-context-budget exist (hook runs them); AGENTS.md was rewritten (Commands block now has install-agents; add install-hooks, budget 5000 B); .claude/ exists but has no settings.json; docs/plans and tests use stdlib unittest · next: write failing test
 - 2026-12-04T12:30Z · implement-issue · done · all acceptance criteria proven; hook timing 0.23 s without context file, 0.36 s with AGENTS.md; SPEC-002 historical path mention left untouched (not in scope) · next: PR
 - 2026-12-04T14:00Z · implement-issue · review · PR 30 review: domain AGENTS.md reminder, index-refresh lock, partial-staging guard, install-hooks reproduction test · next: failing tests
+- 2026-12-04T14:30Z · implement-issue · done · review fixes green (10 hook tests, red first; install-hooks test mutation-checked against the old hooksPath); hook 0.04 s · next: push
