@@ -8,8 +8,11 @@ Enforces:
 - Registry Gate (SPEC-AIF-12): a path locked in `origin`'s refs/ai-locks/* by another plan collides
   with a local in_progress plan. Paths compare by normalized, case-folded key.
 
-Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` remote, the
-registry skipped with AI_LOCKS_OFFLINE=1, and drift (an in_progress plan with no registry lock).
+- Registry records: a lock ref whose commit is not a JSON owner record is a violation.
+
+Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` remote, an
+unreachable registry, and drift (an in_progress plan with no registry lock). An unreachable
+registry does not block a commit; `make lock-acquire` is the step that fails closed.
 """
 
 import os
@@ -36,7 +39,7 @@ FrontmatterValue = Union[str, List[LockItem]]
 PARSE_RULE = "Plan frontmatter must be parseable"
 PATH_RULE = "Lock paths must stay inside the repository"
 COLLISION_RULE = "Multi-Agent Concurrency Invariant"
-REGISTRY_RULE = "Lock registry must be reachable"
+RECORD_RULE = "Lock registry records must be valid"
 _KEY_VALUE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 
 
@@ -194,6 +197,7 @@ class LockValidator(BaseAgenticValidator):
 
         warnings: List[str] = []
         registry_plans = self.check_registry(plan_keys, warnings)
+        warnings = [" ".join(warning.split()) for warning in warnings]  # one line each
         for warning in warnings:
             print(f"check-locks: warning: {warning}", file=sys.stderr)
 
@@ -211,39 +215,41 @@ class LockValidator(BaseAgenticValidator):
         try:
             entries = lock_registry.read_registry(self.repo_root)
         except lock_registry.RegistryUnavailable as exc:
-            if os.environ.get("AI_LOCKS_OFFLINE") == "1":
-                self.metadata["registry"] = "offline"
-                warnings.append(f"AI_LOCKS_OFFLINE=1: the lock registry was not checked ({exc}).")
-                return set()
             self.metadata["registry"] = "unavailable"
-            self.add_violation(
-                file="origin",
-                rule=REGISTRY_RULE,
-                message=str(exc),
-                fix="Retry when 'origin' is reachable. Only a human may set AI_LOCKS_OFFLINE=1 to skip the registry check.",
-            )
+            warnings.append(f"the lock registry was not checked: {exc}")
+            return set()
+        except lock_registry.RegistryError as exc:
+            self.metadata["registry"] = "error"
+            warnings.append(f"the lock registry was not checked (local git error): {exc}")
             return set()
 
         self.metadata["registry"] = "ok"
-        by_key = {entry.record.key or entry.record.path.lower(): entry.record for entry in entries.values()}
+        for entry in sorted(entries.values(), key=lambda e: e.ref):
+            if entry.malformed:
+                self.add_violation(
+                    file=entry.ref,
+                    rule=RECORD_RULE,
+                    message=f"Lock commit {entry.sha[:12]} has no JSON owner record with a plan and a path.",
+                    fix=f"Ask a human to inspect it with 'git fetch origin {entry.ref}' and delete it with 'git push origin :{entry.ref}'.",
+                )
         for plan_id in sorted(plan_keys):
             missing = 0
             for key, path in sorted(plan_keys[plan_id].items()):
-                holder = by_key.get(key)
-                if holder is None:
+                held = entries.get(lock_registry.ref_for_key(key))
+                if held is None:
                     missing += 1
-                elif holder.plan != plan_id:
+                elif not held.malformed and held.record.plan != plan_id:
                     self.add_violation(
                         file=path,
                         rule=COLLISION_RULE,
-                        message=f"Collision: file is locked in the registry by {holder.describe()} and by local plan '{plan_id}'",
-                        fix=f"Do not edit '{path}'. Wait for '{holder.plan}' to release it, or ask a human.",
+                        message=f"Collision: file is locked in the registry by {held.record.describe()} and by local plan '{plan_id}'",
+                        fix=f"Do not edit '{path}'. Wait for '{held.record.plan}' to release it, or ask a human.",
                     )
             if missing:
                 warnings.append(
                     f"drift: {plan_id} locks {missing} path(s) with no registry lock; run make lock-acquire PLAN={plan_id}"
                 )
-        return {record.plan for record in by_key.values()}
+        return {entry.record.plan for entry in entries.values() if not entry.malformed}
 
 
 if __name__ == "__main__":
