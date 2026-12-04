@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-21-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/36"
 epic_id: "AIF-12"
 spec_id: "SPEC-AIF-12"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-implement-issue"
 created_at: "2026-12-04T14:00:00Z"
 locked_files:
@@ -68,14 +68,14 @@ locked_files:
 | Skill text calls `lock-acquire` | `git grep -n "lock-acquire" .claude/skills/implement-issue/SKILL.md` | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** `normalize_lock_path()` — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 2:** ref encoding and owner record commit
-- [ ] **Step 3:** acquire (sorted order, atomic create, rollback, idempotent re-acquire, 4 h lease)
-- [ ] **Step 4:** release with `--force-with-lease`
-- [ ] **Step 5:** `make lock-acquire PLAN=<id>`, `make lock-release PLAN=<id>`; fail closed on network error or 10 s timeout
-- [ ] **Step 6:** `check-locks.py` reads the registry; conflicts are violations; drift is a warning; compared-plan count; no `origin` → 1 warning
-- [ ] **Step 7:** `implement-issue` steps 3 and 8 call the targets
-- [ ] **Step 8:** tests with a bare `origin` and two temp clones
+- [x] **Step 1:** `normalize_lock_path()` — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 2:** ref encoding and owner record commit
+- [x] **Step 3:** acquire (sorted order, atomic create, rollback, idempotent re-acquire, 4 h lease)
+- [x] **Step 4:** release with `--force-with-lease`
+- [x] **Step 5:** `make lock-acquire PLAN=<id>`, `make lock-release PLAN=<id>`; fail closed on network error or 10 s timeout
+- [x] **Step 6:** `check-locks.py` reads the registry; conflicts are violations; drift is a warning; compared-plan count; no `origin` → 1 warning
+- [x] **Step 7:** `implement-issue` steps 3 and 8 call the targets
+- [x] **Step 8:** tests with a bare `origin` and two temp clones
 
 ## 5. Rollback
 ```bash
@@ -86,3 +86,9 @@ git rm -q .ai/scripts/lock_registry.py .ai/scripts/lock-acquire.py .ai/scripts/l
 
 ## Run journal
 - 2026-12-04T14:00Z · plan written · branch `aif-21-lock-registry` from `origin/master` in a separate worktree
+- 2026-12-04T14:20Z · red · 2 test files committed; collection failed on the missing module (expected)
+- 2026-12-04T14:40Z · green · 35 tests pass. Mutations checked: no case-folding (1 fail), no `--atomic` (1 fail, after adding `test_race_lost_mid_push_leaves_no_ref`; the snapshot check alone hid it), no re-read after a rejected push (1 fail)
+- 2026-12-04T14:45Z · design note · one `git push --atomic` per plan with a `--force-with-lease` per ref replaces "create one by one, release on failure": the server applies all refs or none, so no rollback push is needed
+- 2026-12-04T14:50Z · live check · `make lock-acquire PLAN=PLAN-AIF-21-01` against GitHub created 9 refs in 3.5 s; `make check-locks` → PASS, registry ok, 0 warnings
+- 2026-12-04T14:50Z · acceptance note · the issue's `git grep -n "lock-acquire" .claude/skills/...` cannot match: `.claude/skills` is a symlink and git does not follow it. Proof uses `grep` through the symlink and `git grep` on `.ai/skills/implement-issue/SKILL.md`
+- 2026-12-04T14:55Z · completed · `make verify` passes; registry locks are released with `make lock-release` once the PR is open
