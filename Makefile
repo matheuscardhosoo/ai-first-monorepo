@@ -203,6 +203,12 @@ eval-gate: ## Run retrieval gate: overall threshold plus per-intent golden regre
 eval-accept: ## Rewrite packages/agent-evals/expected.json from current results (commit with a PR note)
 	@PYTHONPATH="packages/agent-evals:packages/context-router:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/gatekeeper.py --accept
 
+.PHONY: eval-agents
+eval-agents: ## (costs money) Real-agent A/B; N=2 runs per arm (vars: N ARMS TASKS MODEL BUDGET; CONFIRM=1 to run)
+	@PYTHONPATH="packages/agent-evals:$$PYTHONPATH" python3 packages/agent-evals/agent_evals/ab_eval.py run \
+		--n "$(or $(N),2)" --arms "$(or $(ARMS),none router router+codegraph)" --tasks "$(TASKS)" \
+		--model "$(or $(MODEL),sonnet)" --budget "$(or $(BUDGET),1)" $(if $(filter 1,$(CONFIRM)),--confirm)
+
 .PHONY: install-hooks
 install-hooks: ## Enable the git pre-commit hook in .githooks (run once after cloning)
 	@git config core.hooksPath .githooks

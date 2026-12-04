@@ -399,22 +399,20 @@ class RunScriptTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp()
         self.repo = os.path.join(self.tmp, "repo")
-        files = [
-            "packages/agent-evals/scripts/ab_run.sh",
-            "packages/agent-evals/agent_tasks.json",
-            "packages/agent-evals/agent_evals/__init__.py",
-            "packages/agent-evals/agent_evals/ab_eval.py",
-            "packages/agent-evals/agent_evals/ab_report.py",
-            "packages/agent-evals/agent_evals/stream_parse.py",
-            ".ai/mcp/servers.json",
-            ".ai/scripts/context-budget.py",
-        ]
-        for rel in files:
+        # Copy the working tree (tracked + untracked, not ignored): about 1.6 MB.
+        listed = subprocess.run(
+            ["git", "-C", repo_root, "ls-files", "-co", "--exclude-standard", "-z"],
+            capture_output=True, text=True, check=True,
+        ).stdout.split("\0")
+        for rel in filter(None, listed):
+            src = os.path.join(repo_root, rel)
+            if not os.path.isfile(src):
+                continue
             dst = os.path.join(self.repo, rel)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy(os.path.join(repo_root, rel), dst)
-        with open(os.path.join(self.repo, ".gitignore"), "w") as f:
-            f.write("out/\n__pycache__/\n")
+            shutil.copy2(src, dst)
+        with open(os.path.join(self.repo, ".gitignore"), "a") as f:
+            f.write("\nout/\n__pycache__/\n")
         git = ["git", "-C", self.repo]
         subprocess.run(["git", "init", "-q", self.repo], check=True)
         subprocess.run(git + ["add", "-A"], check=True)
