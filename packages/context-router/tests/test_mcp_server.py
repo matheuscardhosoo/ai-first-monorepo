@@ -64,11 +64,18 @@ class TestMCPServer(unittest.TestCase):
         self.assertNotIn("isError", result)
         self.assertIn("intent", result["content"][0]["text"])
 
-    def test_zero_results_success_shaped(self):
+    def test_search_unknown_domain_success_shaped(self):
         result = self._call("search_context", {"intent": "auth middleware", "domain": "packages/nope"})
         self.assertNotIn("isError", result)
+        self.assertIn('No domain matched "packages/nope"', result["content"][0]["text"])
+
+    def test_zero_results_success_shaped(self):
+        empty = {"results": [], "synthesized_context": ""}
+        with mock.patch("context_router.mcp_server.search_context", return_value=empty):
+            result = self._call("search_context", {"intent": "zzz"})
+        self.assertNotIn("isError", result)
         text = result["content"][0]["text"]
-        self.assertIn('No domain matched "packages/nope"', text)
+        self.assertIn('No rule section matched "zzz"', text)
         self.assertIn("MAP.md", text)
 
     def test_exception_is_error(self):

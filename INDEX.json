@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T13:37:08Z",
+  "generated_at": "2026-12-04T19:11:49Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -8,6 +8,7 @@
       "path": "AGENTS.md",
       "parent": null,
       "depends_on": [],
+      "status": "active",
       "title": "AGENTS.md \u2014 canonical agent rules",
       "summary": "AI-native polyglot monorepo (TypeScript, Python, Go, Rust). apps/ hold deployables. packages/ hold shared domains. docs/ holds epics, specs, plans, ADRs and RCAs.",
       "keywords": [
@@ -60,6 +61,7 @@
         "packages/common",
         "packages/database"
       ],
+      "status": "planned",
       "title": "API Gateway Application Specification (apps/api-gateway/AGENTS.md)",
       "summary": "This document is the localized context artifact for the deployable apps/api-gateway service.",
       "keywords": [
@@ -92,6 +94,7 @@
         "apps/api-gateway",
         "packages/common"
       ],
+      "status": "planned",
       "title": "Web Application Specification (apps/web/AGENTS.md)",
       "summary": "This document is the localized context artifact for the deployable apps/web client application.",
       "keywords": [
@@ -120,6 +123,7 @@
         "packages/common",
         "packages/context-router"
       ],
+      "status": "active",
       "title": "Agent Evaluations Domain Specification (packages/agent-evals/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/agent-evals package. All agents working within packages/agent-evals must adhere to these domain rules and boundaries.",
       "keywords": [
@@ -154,6 +158,7 @@
       "depends_on": [
         "packages/common"
       ],
+      "status": "planned",
       "title": "Auth Domain Specification (packages/auth/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/auth package. All agents working within packages/auth must adhere to these domain rules and boundaries.",
       "keywords": [
@@ -196,6 +201,7 @@
       "path": "packages/common/AGENTS.md",
       "parent": "packages",
       "depends_on": [],
+      "status": "active",
       "title": "Common Domain Specification (packages/common/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/common package.",
       "keywords": [
@@ -229,36 +235,40 @@
       "depends_on": [
         "packages/common"
       ],
+      "status": "active",
       "title": "Context Router Domain Specification (packages/context-router/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/context-router package.",
       "keywords": [
+        "--with-root",
         ".ai/cache/",
         "@monorepo/context-router",
         "AGENTS.md",
+        "CONTEXT_ROUTER_TOOLS=all",
         "Deterministic Output:",
         "INDEX.json",
         "Isolated Memory / Storage:",
         "MAP.md",
         "Protocol",
+        "SERVER_INSTRUCTIONS",
         "Specification",
         "Sub-15ms Latency:",
         "Zero Mandatory External Dependencies:",
         "artifacts",
         "build_index",
         "build_index(repo_root: str = None) -> dict",
+        "context",
+        "default",
         "get_domain_context",
         "get_domain_context(domain: str) -> str",
         "get_topological_map",
         "get_topological_map() -> str",
         "hashlib",
+        "include_root_governance=True",
+        "initialize",
+        "isError",
         "json",
         "library",
-        "math",
-        "packages/context-router",
-        "re",
-        "search_context",
-        "search_context(intent: str, top_k: int = 3, domain_filter: str = None) -> dict",
-        "sqlite3"
+        "math"
       ],
       "sections": [
         "Overview & Architecture",
@@ -266,7 +276,7 @@
         "2. Public API Contract",
         "3. Invariants & Governance"
       ],
-      "estimated_tokens": 454
+      "estimated_tokens": 581
     },
     "packages/database": {
       "domain": "packages/database",
@@ -275,6 +285,7 @@
       "depends_on": [
         "packages/common"
       ],
+      "status": "planned",
       "title": "Database Domain Specification (packages/database/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/database package.",
       "keywords": [
