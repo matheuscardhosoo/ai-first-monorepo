@@ -136,7 +136,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
@@ -207,3 +207,29 @@ eval-accept: ## Rewrite packages/agent-evals/expected.json from current results 
 install-hooks: ## Enable the git pre-commit hook in .githooks (run once after cloning)
 	@git config core.hooksPath .githooks
 	@echo "AI-First pre-commit hooks configured successfully."
+
+# Code intelligence: the optional CodeGraph layer (ADR 0004). Each target skips when codegraph is not installed.
+CODEGRAPH_SKIP = echo "SKIP: codegraph not installed — see docs/code-intelligence.md"
+CODEGRAPH_DIFF_AFFECTED = git diff --name-only $${BASE:-origin/master}...HEAD | codegraph affected --stdin --quiet
+
+.PHONY: code-index
+code-index: ## (human-run) Build/refresh the code graph
+	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); \
+	elif [ -d .codegraph ]; then codegraph sync; \
+	else codegraph init; fi
+
+.PHONY: affected
+affected: ## List the files the branch diff can reach (usage: make affected [BASE=origin/master])
+	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); else $(CODEGRAPH_DIFF_AFFECTED); fi
+
+.PHONY: test-affected
+test-affected: ## Run only the Python test files the branch diff can reach (usage: make test-affected [BASE=origin/master])
+	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); exit 0; fi; \
+	files=$$($(CODEGRAPH_DIFF_AFFECTED) | grep -E '(^|/)(test_[^/]*|[^/]*_test)\.py$$' \
+		| while read -r f; do if [ -f "$$f" ]; then echo "$$f"; fi; done); \
+	if [ -z "$$files" ]; then echo "test-affected: no affected Python test files"; exit 0; fi; \
+	python3 -m pytest -q $$files
+
+.PHONY: cycles
+cycles: ## Fail on circular imports found by the code graph (skips without codegraph)
+	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); else codegraph cycles; fi

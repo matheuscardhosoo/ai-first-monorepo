@@ -35,5 +35,10 @@ make install-agents                    # after cloning, or after editing .ai/mcp
 - SDLC flow, skills table and lock procedure: `docs/sdlc.md`.
 - Skills and conventions: `.ai/skills/` (`CONVENTIONS.md` first; `GITHUB.md` before any `gh` command or push). Cost rules: `.ai/cost-optimization.md`.
 
+## Navigation
+- Rules/conventions for a domain → `search_context` (MCP) or `make search-context INTENT="..."`.
+- Code (where/how/flow/impact) → if `.codegraph/` exists: `codegraph_explore` (MCP) or `codegraph explore "<symbols or question>"`; trust its output, don't re-grep it.
+- Which tests to run for your diff → `make test-affected`.
+
 ## Model tiers
 Frontier tier for skills 01/02/05. Small tier for 03/04/07 and background subagents. Mid tier or higher for unsupervised (nightly) runs. See `.ai/cost-optimization.md`.

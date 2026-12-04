@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T19:11:49Z",
+  "generated_at": "2026-12-04T19:17:08Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -14,8 +14,10 @@
       "keywords": [
         ".ai/cost-optimization.md",
         ".ai/skills/",
+        ".codegraph/",
         "<domain>/AGENTS.md",
         "CONVENTIONS.md",
+        "Code",
         "Commands",
         "Epic",
         "GITHUB.md",
@@ -26,6 +28,8 @@
         "api.go",
         "apps/",
         "cmd 2>&1 | tail -n 50",
+        "codegraph explore \"<symbols or question>\"",
+        "codegraph_explore",
         "completed",
         "contracts",
         "docs/",
@@ -37,20 +41,17 @@
         "index.ts",
         "locked_files",
         "make check-locks",
-        "make search-context INTENT=\"...\"",
-        "monorepo",
-        "packages/",
-        "product_approved",
-        "ready"
+        "make search-context INTENT=\"...\""
       ],
       "sections": [
         "Overview & Architecture",
         "Commands (root Makefile only)",
         "Hard rules",
         "Where to look",
+        "Navigation",
         "Model tiers"
       ],
-      "estimated_tokens": 659
+      "estimated_tokens": 743
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",
