@@ -225,9 +225,9 @@ Round memory (Reflexion style): the plan gets a `## Review rounds` section with 
 | S1 PR template + body check | @B-003-10 | .ai, .github | `06-pull-request.md`, `pull_request_template.md`, `check-pr-body.py`, Makefile, pr-lifecycle | — | simple | #43 (AIF-27) |
 | S2 Finding schema + score script + ADR | @B-003-4, 5, 6, 8, 9 | .ai | `review-score.py`, Makefile, review-pr, ADR 0003 | — | simple | #44 (AIF-28) |
 | S3 Deterministic queue | @B-003-11 | .ai | `nightly-queue.py`, Makefile | — | simple | #45 (AIF-29) |
-| S4 `review-loop` skill | @B-003-2, 3, 7 | .ai | `review-loop/SKILL.md`, implement-issue step 7 | S1, S2 | simple | not filed |
-| S5 `nightly-run` skill + short task | @B-003-1, 12 | .ai, docs | `nightly-run/SKILL.md`, GITHUB.md, `docs/ops/nightly.md` | S3, S4 | simple | not filed |
-| S6 Calibration report | (metrics 1.4) | .ai, docs | `review-calibration.py`, Makefile | S2 | simple | not filed |
+| S4 `review-loop` skill | @B-003-2, 3, 7 | .ai | `review-loop/SKILL.md`, implement-issue step 7 | S1, S2 | simple | #48 (AIF-30) |
+| S5 `nightly-run` skill + short task | @B-003-1, 12 | .ai, docs | `nightly-run/SKILL.md`, GITHUB.md, `docs/ops/nightly.md` | S3, S4 | simple | #49 (AIF-31) |
+| S6 Calibration report | (metrics 1.4) | .ai, docs | `review-calibration.py`, Makefile | S2 | simple | #50 (AIF-32) |
 
 S1, S2 and S3 are independent and can run in one night. After S5 merges, a human (or an agent in a session with the human) replaces the scheduled-task instruction.
 
@@ -274,3 +274,4 @@ _Only a human moves `tech_grilling` → `tech_approved`._
 - 2026-12-04T13:45Z · tech-design · draft ahead of product gate · Wrote placement, contracts, score framework, flow, failure modes, 6 slices · next: wait for EPIC-003 `product_approved`, then review-panel mode tech
 - 2026-12-04T14:15Z · review-panel · tech · 7 findings (4 major, 3 minor); 5 accepted, 2 minor rejected with reasons · next: maintainer moves EPIC-003 to product_approved and this spec to tech_approved, then file S1–S3
 - 2026-12-04T14:30Z · tech-design · architect gate · Matheus approved in chat ("Approve both gates"); status tech_approved · next: file AIF-27, AIF-28, AIF-29; S4–S6 after they merge
+- 2026-12-04T15:30Z · write-issue · slices S4–S6 · Filed #48 (AIF-30), #49 (AIF-31), #50 (AIF-32); none has `ready` · next: human adds `ready` after #43, #44, #45 merge
