@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-29-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/45"
 epic_id: "EPIC-003"
 spec_id: "SPEC-003"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-29"
 created_at: "2026-12-04T18:00:00Z"
 locked_files:
@@ -50,9 +50,9 @@ locked_files:
 | `make nightly-queue` → valid JSON with state + reason | command in Acceptance | n/a |
 
 ## 4. Steps
-- [ ] **Step 1:** Tests first in `packages/common/tests/test_nightly_queue.py` — verify: tests fail.
-- [ ] **Step 2:** `.ai/scripts/nightly-queue.py` — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 3:** `nightly-queue` Makefile target — verify: `make nightly-queue | python3 -m json.tool | head -20`
+- [x] **Step 1:** Tests first in `packages/common/tests/test_nightly_queue.py` — verify: tests fail.
+- [x] **Step 2:** `.ai/scripts/nightly-queue.py` — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 3:** `nightly-queue` Makefile target — verify: `make nightly-queue | python3 -m json.tool | head -20`
 
 ## 5. Rollback
 ```bash
@@ -62,3 +62,7 @@ git checkout -- Makefile && rm -f .ai/scripts/nightly-queue.py packages/common/t
 
 ## Run journal
 - 2026-12-04T18:00Z · implement-issue · plan · plan + locks written · next: tests first
+- 2026-12-04T18:20Z · implement-issue · step 1 · 28 tests failed (script missing) · next: script
+- 2026-12-04T18:40Z · implement-issue · step 2 · `nightly-queue.py` done, 31 tests pass; mutations (no generated-file filter; LOOP-OPEN ranked last) turn @B-003-11 and @B-003-12 red · next: Makefile
+- 2026-12-04T18:50Z · implement-issue · step 3 · real run: 15 entries, all with state and reason; overlap reads only the issue `## Scope` (Context to load lists read-only files); "Depends on:" with a colon parsed · next: done
+- 2026-12-04T18:55Z · implement-issue · finish · `make verify` passes; status completed; locks released
