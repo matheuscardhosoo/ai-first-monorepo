@@ -10,8 +10,8 @@ last_checkpoint: "" # UTC ISO time of the last checkpoint; set after every commi
 resume_count: 0 # times a later run resumed this plan; max 3, then NEEDS-HUMAN
 fix_attempts: 0 # fix attempts for the current failure; circuit breaker at 2
 locked_files:
-  - path: "packages/domain/src/index.ts"
-    mode: "exclusive" # exclusive | shared-read
+  - path: "packages/domain/src/index.ts" # a path ending in "/" locks a directory
+    mode: "exclusive" # exclusive (shared-read is documentation only: not enforced, check-locks warns)
     acquired_at: "YYYY-MM-DDTHH:MM:SSZ"
 ---
 

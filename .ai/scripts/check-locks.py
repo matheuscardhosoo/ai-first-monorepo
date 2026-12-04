@@ -9,9 +9,13 @@ Enforces:
   with a local in_progress plan. Paths compare by normalized, case-folded key.
 
 - Registry records: a lock ref whose commit is not a JSON owner record is a violation.
+- Overlaps (SPEC-AIF-12 section 3): a directory lock (path ending in `/`) collides with every path
+  below it, by whole segments; a public-contract file at a domain root (`index.ts`, `api.go`,
+  `__init__.py`) collides with every other plan's path in that domain.
 
 Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` remote, an
-unreachable registry, and drift (an in_progress plan with no registry lock). An unreachable
+unreachable registry, drift (an in_progress plan with no registry lock), two plans that change
+different files in one domain, and a `mode: shared-read` lock (not enforced). An unreachable
 registry does not block a commit; `make lock-acquire` is the step that fails closed.
 """
 
@@ -135,6 +139,8 @@ class LockValidator(BaseAgenticValidator):
         plans_dir = os.path.join(self.repo_root, "docs", "plans")
         active_locks: Dict[str, Tuple[str, str]] = {}  # key -> (path as written, plan file)
         plan_keys: Dict[str, Dict[str, str]] = {}  # plan id -> {key: path as written}
+        self.plan_dirs: Dict[str, Set[str]] = {}  # plan id -> keys locked as directories
+        warnings: List[str] = []
         plan_files = sorted(glob.glob(os.path.join(plans_dir, "PLAN-*.md")))
 
         for p in plan_files:
@@ -159,9 +165,16 @@ class LockValidator(BaseAgenticValidator):
             if data.get("status") != "in_progress":
                 continue
 
-            keys = plan_keys.setdefault(os.path.splitext(os.path.basename(p))[0], {})
+            plan_id = os.path.splitext(os.path.basename(p))[0]
+            keys = plan_keys.setdefault(plan_id, {})
+            dirs = self.plan_dirs.setdefault(plan_id, set())
             for item in locked_files:
                 path = item.get("path", "") if isinstance(item, dict) else item
+                if isinstance(item, dict) and item.get("mode", "").strip() == "shared-read":
+                    warnings.append(
+                        f"{plan_id} locks '{path.strip()}' with mode: shared-read, which is not enforced; "
+                        "it is held as exclusive (SPEC-AIF-12 section 3)"
+                    )
                 clean_path = path.strip().replace(os.sep, "/")
                 if not clean_path:
                     self.add_violation(
@@ -182,6 +195,8 @@ class LockValidator(BaseAgenticValidator):
                     )
                     continue
                 keys.setdefault(key, clean_path)
+                if lock_registry.is_directory_path(clean_path):
+                    dirs.add(key)
                 if key in active_locks:
                     other_path, other_plan = active_locks[key]
                     if other_plan == rel_p:
@@ -195,7 +210,7 @@ class LockValidator(BaseAgenticValidator):
                 else:
                     active_locks[key] = (clean_path, rel_p)
 
-        warnings: List[str] = []
+        self.check_local_overlaps(plan_keys, warnings)
         registry_plans = self.check_registry(plan_keys, warnings)
         warnings = [" ".join(warning.split()) for warning in warnings]  # one line each
         for warning in warnings:
@@ -205,6 +220,40 @@ class LockValidator(BaseAgenticValidator):
         self.metadata["active_locks"] = sorted(path for path, _ in active_locks.values())
         self.metadata["compared_plans"] = len(set(plan_keys) | registry_plans)
         self.metadata["warnings"] = warnings
+
+    def _overlap_violation(self, path: str, holder: str, mine: str) -> None:
+        self.add_violation(
+            file=path,
+            rule=COLLISION_RULE,
+            message=(
+                f"Collision: '{path}' of '{mine}' overlaps a directory or public-contract lock of {holder}"
+            ),
+            fix=f"Do not edit '{path}'. Wait for the other plan to finish, or ask a human.",
+        )
+
+    def check_local_overlaps(self, plan_keys: Dict[str, Dict[str, str]], warnings: List[str]) -> None:
+        """Directory, public-contract (conflict) and same-domain (warning) overlaps between local plans.
+
+        Identical keys are reported by the per-key collision check in execute_validation.
+        """
+        plans = sorted(plan_keys)
+        for i, plan_a in enumerate(plans):
+            for plan_b in plans[i + 1:]:
+                domains: Set[str] = set()
+                for key_a in sorted(plan_keys[plan_a]):
+                    for key_b, path_b in sorted(plan_keys[plan_b].items()):
+                        if key_a == key_b:
+                            continue
+                        level = lock_registry.overlap(
+                            key_a, key_a in self.plan_dirs.get(plan_a, set()),
+                            key_b, key_b in self.plan_dirs.get(plan_b, set()),
+                        )
+                        if level == "conflict":
+                            self._overlap_violation(path_b, f"'{plan_a}'", plan_b)
+                        elif level == "warning":
+                            domains.add(lock_registry.domain_of(key_a))
+                for domain in sorted(domains):
+                    warnings.append(lock_registry.domain_warning(domain, plan_a, plan_b))
 
     def check_registry(self, plan_keys: Dict[str, Dict[str, str]], warnings: List[str]) -> Set[str]:
         """Compare local in_progress plans with origin's lock refs. Returns the registry's plan ids."""
@@ -234,8 +283,22 @@ class LockValidator(BaseAgenticValidator):
                 )
         for plan_id in sorted(plan_keys):
             missing = 0
+            shared: Set[Tuple[str, str]] = set()  # (domain, other plan) pairs for warnings
             for key, path in sorted(plan_keys[plan_id].items()):
-                held = entries.get(lock_registry.ref_for_key(key))
+                ref = lock_registry.ref_for_key(key)
+                for other in sorted(entries.values(), key=lambda e: e.ref):
+                    if other.malformed or other.record.plan == plan_id or other.ref == ref:
+                        continue
+                    other_key = other.record.key or lock_registry.lock_key(other.record.path)
+                    level = lock_registry.overlap(
+                        key, key in self.plan_dirs.get(plan_id, set()),
+                        other_key, other.record.directory == "true",
+                    )
+                    if level == "conflict":
+                        self._overlap_violation(path, f"registry lock {other.record.describe()}", plan_id)
+                    elif level == "warning":
+                        shared.add((lock_registry.domain_of(key), other.record.plan))
+                held = entries.get(ref)
                 if held is None:
                     missing += 1
                 elif not held.malformed and held.record.plan != plan_id:
@@ -245,6 +308,8 @@ class LockValidator(BaseAgenticValidator):
                         message=f"Collision: file is locked in the registry by {held.record.describe()} and by local plan '{plan_id}'",
                         fix=f"Do not edit '{path}'. Wait for '{held.record.plan}' to release it, or ask a human.",
                     )
+            for domain, other_plan in sorted(shared):
+                warnings.append(lock_registry.domain_warning(domain, other_plan, plan_id))
             if missing:
                 warnings.append(
                     f"drift: {plan_id} locks {missing} path(s) with no registry lock; run make lock-acquire PLAN={plan_id}"

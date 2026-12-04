@@ -92,6 +92,7 @@ class LockRecord:
     lease_until: str = ""
     renewed_at: str = ""
     previous_owner: str = ""
+    directory: str = ""  # "true" for a directory lock (a locked_files path that ends in "/")
 
     def to_message(self) -> str:
         return json.dumps(asdict(self), sort_keys=True)
@@ -133,6 +134,7 @@ class AcquireResult:
     added: List[str] = field(default_factory=list)
     renewed: List[str] = field(default_factory=list)
     stolen: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
 
 
 class LockConflict(Exception):
@@ -167,6 +169,58 @@ def normalize_lock_path(path: str) -> str:
 def lock_key(path: str) -> str:
     """Comparison key: normalized and lowercased (clones live on case-insensitive macOS too)."""
     return normalize_lock_path(path).lower()
+
+
+DOMAIN_ROOTS = ("apps", "packages")
+CONTRACT_FILES = ("index.ts", "api.go", "__init__.py")
+
+
+def is_directory_path(path: str) -> bool:
+    """A locked_files path that ends in '/' (or '\\') locks a directory."""
+    return path.strip().endswith(("/", "\\"))
+
+
+def covers(directory_key: str, key: str) -> bool:
+    """True when the directory lock covers `key`, compared by whole path segments."""
+    return key == directory_key or key.startswith(directory_key + "/")
+
+
+def domain_of(key: str) -> str:
+    """'apps/<name>' or 'packages/<name>' for a path inside a domain, else ''."""
+    parts = key.split("/")
+    if len(parts) >= 2 and parts[0] in DOMAIN_ROOTS:
+        return f"{parts[0]}/{parts[1]}"
+    return ""
+
+
+def is_contract(key: str) -> bool:
+    """True for a public-contract file at a domain root (index.ts, api.go, __init__.py)."""
+    parts = key.split("/")
+    return len(parts) == 3 and parts[0] in DOMAIN_ROOTS and parts[2] in CONTRACT_FILES
+
+
+def overlap(key_a: str, dir_a: bool, key_b: str, dir_b: bool) -> str:
+    """Conflict level between two locks of different plans (SPEC-AIF-12 section 3).
+
+    Returns "conflict" for the same path, a directory lock that covers the other
+    path, or a domain public-contract file with any other path in that domain;
+    "warning" for different paths in one domain; "" otherwise. Keys are lock keys.
+    """
+    if key_a == key_b or (dir_a and covers(key_a, key_b)) or (dir_b and covers(key_b, key_a)):
+        return "conflict"
+    domain = domain_of(key_a)
+    if not domain or domain != domain_of(key_b):
+        return ""
+    if is_contract(key_a) or is_contract(key_b):
+        return "conflict"
+    return "warning"
+
+
+def domain_warning(domain: str, plan_a: str, plan_b: str) -> str:
+    return (
+        f"same domain: {plan_a} and {plan_b} both change files in {domain}; "
+        "record this warning in your plan's run journal"
+    )
 
 
 def _encode_char(text: str, index: int) -> str:
@@ -454,8 +508,11 @@ def acquire(
     nothing changes. The lease ends 4 hours after the registry's time.
     """
     by_key: Dict[str, str] = {}
+    directories: Dict[str, bool] = {}
     for path in paths:
-        by_key.setdefault(lock_key(path), normalize_lock_path(path))
+        key = lock_key(path)
+        by_key.setdefault(key, normalize_lock_path(path))
+        directories[key] = directories.get(key, False) or is_directory_path(path)
     if not by_key:
         return AcquireResult()
 
@@ -465,6 +522,7 @@ def acquire(
     registry = read_registry(repo, remote)
 
     result = AcquireResult()
+    result.warnings = _check_overlaps(registry, plan, by_key, directories, start)
     updates = []
     for key in sorted(by_key):
         ref = ref_for_key(key)
@@ -476,6 +534,7 @@ def acquire(
             path=by_key[key], key=key, plan=plan, agent=agent, host=_short_host(),
             branch=branch, acquired_at=acquired_at, lease_until=lease_until,
             previous_owner=held.record.describe() if stolen and held is not None else "",
+            directory="true" if directories[key] else "",
         )
         updates.append((ref, _record_commit(repo, record), held.sha if held else ""))
         if stolen:
@@ -501,6 +560,37 @@ def acquire(
             if held is not None and held.record.plan != plan:
                 raise LockConflict(by_key[key], held.record)
     raise error
+
+
+def _check_overlaps(
+    registry: Dict[str, RegistryEntry],
+    plan: str,
+    by_key: Dict[str, str],
+    directories: Dict[str, bool],
+    now: datetime,
+) -> List[str]:
+    """Raise LockConflict on a directory or public-contract overlap with another live plan.
+
+    Same-path overlaps are left to the per-ref check (it also steals expired locks).
+    Returns one warning per other plan and domain where the plans only share a domain.
+    """
+    warnings: List[str] = []
+    seen = set()
+    for entry in sorted(registry.values(), key=lambda e: e.ref):
+        held = entry.record
+        if entry.malformed or held.plan == plan or stealable(held, now):
+            continue
+        held_key = held.key or lock_key(held.path)
+        for key in sorted(by_key):
+            if ref_for_key(key) == entry.ref:
+                continue
+            level = overlap(key, directories[key], held_key, held.directory == "true")
+            if level == "conflict":
+                raise LockConflict(by_key[key], held)
+            if level == "warning" and (held.plan, domain_of(key)) not in seen:
+                seen.add((held.plan, domain_of(key)))
+                warnings.append(domain_warning(domain_of(key), held.plan, plan))
+    return warnings
 
 
 def owned_entries(registry: Dict[str, RegistryEntry], plan: str) -> List[RegistryEntry]:
@@ -649,6 +739,8 @@ def cli(action: str, argv: Optional[List[str]] = None) -> int:
         print(f"{name}: {exc}", file=sys.stderr)
         return 2
 
+    for warning in result.warnings:
+        print(f"{name}: warning: {warning}", file=sys.stderr)
     for path in result.added:
         print(f"added: {path}")
     for path in result.stolen:
