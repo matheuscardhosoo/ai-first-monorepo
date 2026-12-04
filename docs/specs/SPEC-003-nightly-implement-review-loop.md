@@ -222,9 +222,9 @@ Round memory (Reflexion style): the plan gets a `## Review rounds` section with 
 ## 7. Vertical slices
 | Slice | Behaviors | Domains | Likely files | Depends on | Tier | Issue |
 |---|---|---|---|---|---|---|
-| S1 PR template + body check | @B-003-10 | .ai, .github | `06-pull-request.md`, `pull_request_template.md`, `check-pr-body.py`, Makefile, pr-lifecycle | — | simple | draft AIF-27 |
-| S2 Finding schema + score script + ADR | @B-003-4, 5, 6, 8, 9 | .ai | `review-score.py`, Makefile, review-pr, ADR 0003 | — | simple | draft AIF-28 |
-| S3 Deterministic queue | @B-003-11 | .ai | `nightly-queue.py`, Makefile | — | simple | draft AIF-29 |
+| S1 PR template + body check | @B-003-10 | .ai, .github | `06-pull-request.md`, `pull_request_template.md`, `check-pr-body.py`, Makefile, pr-lifecycle | — | simple | #43 (AIF-27) |
+| S2 Finding schema + score script + ADR | @B-003-4, 5, 6, 8, 9 | .ai | `review-score.py`, Makefile, review-pr, ADR 0003 | — | simple | #44 (AIF-28) |
+| S3 Deterministic queue | @B-003-11 | .ai | `nightly-queue.py`, Makefile | — | simple | #45 (AIF-29) |
 | S4 `review-loop` skill | @B-003-2, 3, 7 | .ai | `review-loop/SKILL.md`, implement-issue step 7 | S1, S2 | simple | not filed |
 | S5 `nightly-run` skill + short task | @B-003-1, 12 | .ai, docs | `nightly-run/SKILL.md`, GITHUB.md, `docs/ops/nightly.md` | S3, S4 | simple | not filed |
 | S6 Calibration report | (metrics 1.4) | .ai, docs | `review-calibration.py`, Makefile | S2 | simple | not filed |
