@@ -12,3 +12,6 @@
 11-hooks.md	AIF-11: Fix the git pre-commit hook (it never runs) and add soft Claude Code hooks	ai-first,bug,agent-dx,size:S
 12-parallel-agents-design.md	AIF-12: [Design] Parallel agents — git worktrees + a lock registry that works across branches	ai-first,design,concurrency,size:M
 13-knowledge-loop.md	AIF-13: Knowledge loop with evidence — dated rules, enforcement checks, and a changelog agents can read	ai-first,knowledge,size:S
+27-pr-body-template.md	AIF-27: Add one PR body template and make check-pr-body	ai-first,agent-dx,size:S
+28-review-score.md	AIF-28: Add the review finding schema and make review-score	ai-first,agent-dx,size:M
+29-nightly-queue.md	AIF-29: Move nightly queue rules into make nightly-queue	ai-first,agent-dx,size:M
