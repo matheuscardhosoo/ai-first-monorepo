@@ -49,8 +49,8 @@ locked_files:
 - [x] **Step 1:** Write the 2 failing tests — verify: `make test-domain DOMAIN=packages/context-router 2>&1 | tail -n 15`
 - [x] **Step 2:** Parse `## Hard rules` in `_get_root_governance()`; delete the hard-coded list; title and summary from root; move the fixture root to `## Hard rules` — verify: same
 - [x] **Step 3:** Empty invariants print only the header line — verify: same
-- [ ] **Step 4:** Add INTENT-009 — verify: `make eval-gate; echo $?`
-- [ ] **Step 5:** If INTENT-009 does not route to root: stop and comment on #33. Do not edit root `AGENTS.md`.
+- [x] **Step 4:** Add INTENT-009 — verify: `make eval-gate; echo $?`
+- [x] **Step 5:** If INTENT-009 does not route to root: stop and comment on #33. Do not edit root `AGENTS.md`.
 
 ## 5. Rollback
 ```bash

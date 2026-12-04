@@ -98,4 +98,12 @@ BENCHMARK_INTENTS: List[BenchmarkItem] = [
         category="Quality & Evaluation",
         description="Verify evaluation harness, metric calculation, and pre-commit gatekeeper.",
     ),
+    BenchmarkItem(
+        item_id="INTENT-009",
+        intent="Where are the SDLC flow, the skills table and the file lock procedure described?",
+        expected_domain="root",
+        acceptable_domains=["root"],
+        category="Governance & SDLC",
+        description="Verify SDLC detail questions route to root, which points to docs/sdlc.md.",
+    ),
 ]
