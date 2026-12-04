@@ -146,3 +146,40 @@ Default configuration:
    - *Action:* Increase section title boost ($w_{\text{title}} \to 0.20$) and domain boost ($w_{\text{domain}} \to 0.25$).
 
 Evaluation results saved in `docs/evals/` allow continuous agents (Skill 07 Evaluator) to run hyperparameter sweeps and store optimal weights in `packages/context-router/context_router/engine.py`.
+
+---
+
+## 6. Real-agent A/B (`make eval-agents`) — costs money
+
+The retrieval benchmark above simulates an agent. This harness runs a **real** headless Claude Code agent on the same tasks in up to three arms and measures what it does:
+
+| Arm | MCP servers given to the agent |
+|---|---|
+| `none` | none (`{"mcpServers":{}}`) |
+| `router` | context-router |
+| `router+codegraph` | context-router + codegraph (skipped with a message when `codegraph` is not installed or `.codegraph/` cannot be built) |
+
+### How to run
+```bash
+make eval-agents                                   # prints the run plan and max spend; runs nothing
+make eval-agents CONFIRM=1 N=2 ARMS="none router" TASKS="q-rules-1 q-code-1"
+```
+Variables: `N` (runs per arm and task, default 2), `ARMS`, `TASKS` (ids from `agent_tasks.json`; empty = all 6), `MODEL` (default `sonnet`), `BUDGET` (USD cap per run, default 1). The max spend is `runs × BUDGET`. Nothing runs without `CONFIRM=1`. CI never runs it.
+
+Each run (`scripts/ab_run.sh <arm> <task> <n>`) checks out `HEAD` in a detached `git worktree` in a temp dir, runs `claude -p … --output-format stream-json --verbose --strict-mcp-config --mcp-config <arm config> --permission-mode acceptEdits --max-budget-usd $BUDGET` there with a 10-minute timeout, and removes the worktree. The agent sees committed `HEAD`, not your uncommitted changes. Your checkout is not touched: the report `docs/evals/AB-<date>.md` is the only new file. Raw streams stay in `packages/agent-evals/out/<timestamp>/` (git-ignored); `ab_eval.py report --out <dir>` rebuilds a report from them.
+
+### Tasks (`agent_tasks.json`)
+3 rule questions, 2 code questions about `packages/context-router`, and 1 small edit (`--json` for `.ai/scripts/context-budget.py`). Each task has `must_mention` strings (questions), a `verify_cmd` (edits) and `forbidden_edits` globs.
+
+### Metrics (`agent_evals/stream_parse.py`)
+- **Turns:** unique assistant message ids.
+- **Tool calls:** unique `tool_use` blocks, grouped as Read, Grep/Glob, Bash, Edit (Edit/Write/MultiEdit), MCP, Other.
+- **Tokens:** input + output + cache read + cache creation, summed **once per unique assistant message id**. The final `result.usage` is not used: it covers only the last turn.
+- **Duration and cost:** `duration_ms` and `total_cost_usd` of the final `result` event. A run without it (timeout, crash) is listed as incomplete.
+- **Grade:** share of `must_mention` strings in the final answer (case-insensitive) for questions; 1 if `verify_cmd` exits 0 for edits. 0 if the agent changed a path matching `forbidden_edits`.
+- **Contamination:** a run that reaches a layer its arm does not have — a `Bash` command containing `search-context`, `context-router`/`context_router` or `codegraph` in the `none` arm, `codegraph` in the `router` arm, or an MCP call to a server outside the arm. Contaminated runs are listed in the report and left out of the summary.
+
+### Reading the report
+Every cell is **min–median–max** over the runs. Run-to-run variance is large: **never conclude from one run**, and treat overlapping ranges as no difference. Optimize for wall-clock, tool calls and Reads; cost follows.
+
+The model is pinned to the **mid tier (Sonnet) for every arm on purpose**: a stronger model's tool use hides the gaps a cheaper agent hits, and this repo must work for cheaper agents. Do not change defaults (for example codegraph `default: true`) from these numbers in the same PR: open a follow-up issue with the report.
