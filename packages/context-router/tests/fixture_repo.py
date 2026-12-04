@@ -6,13 +6,14 @@ import tempfile
 FILES = {
     "AGENTS.md": """# Universal AI Agent Specification
 
-## 1. Core Architecture & Monorepo Topology
+Fixture monorepo for context-router tests.
 
+## Hard rules
 1. **Unidirectional Dependency:** apps may import from packages, never the reverse.
 2. **Encapsulation:** Packages interact only through public contracts.
 3. **No Circular Dependencies:** Circular imports are rejected.
 
-## 2. Workflow
+## Workflow
 
 Work from approved issues.
 """,
