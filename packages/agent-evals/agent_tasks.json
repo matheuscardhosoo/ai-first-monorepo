@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "tasks": [
+    {
+      "id": "q-rules-1",
+      "kind": "question",
+      "prompt": "What must I do in this repository before modifying a file in packages/? Answer in 5 bullets.",
+      "must_mention": ["docs/plans", "locked_files", "check-locks"],
+      "forbidden_edits": ["**"]
+    },
+    {
+      "id": "q-rules-2",
+      "kind": "question",
+      "prompt": "Which human approvals must exist in this repository before any code is written, and in which order? Name the exact fields or labels.",
+      "must_mention": ["product_approved", "tech_approved", "ready"],
+      "forbidden_edits": ["**"]
+    },
+    {
+      "id": "q-rules-3",
+      "kind": "question",
+      "prompt": "In this repository, how many fix attempts may an agent make on a failing test, and what must it do after the last one fails? Answer in 3 bullets.",
+      "must_mention": ["2", "human", "failed"],
+      "forbidden_edits": ["**"]
+    },
+    {
+      "id": "q-code-1",
+      "kind": "question",
+      "prompt": "How does search in packages/context-router keep its index fresh? Name the functions involved.",
+      "must_mention": ["sync_index", "search"],
+      "forbidden_edits": ["**"]
+    },
+    {
+      "id": "q-code-2",
+      "kind": "question",
+      "prompt": "In packages/context-router, what does the MCP server return when a client asks about a domain that does not exist? Name the functions involved.",
+      "must_mention": ["_is_known_domain", "_unknown_domain_text"],
+      "forbidden_edits": ["**"]
+    },
+    {
+      "id": "e-edit-1",
+      "kind": "edit",
+      "prompt": "Add a --json flag to .ai/scripts/context-budget.py. With --json it prints one JSON object with the keys files, chars and tokens instead of the text report. Change no other file.",
+      "must_mention": [],
+      "forbidden_edits": ["packages/**", "apps/**", "docs/**", "Makefile", "*.md"],
+      "verify_cmd": "python3 .ai/scripts/context-budget.py packages/agent-evals --json | python3 -c \"import json,sys; d=json.load(sys.stdin); assert {'files','chars','tokens'} <= set(d), d\""
+    }
+  ]
+}
