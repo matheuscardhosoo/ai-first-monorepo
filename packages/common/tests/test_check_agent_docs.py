@@ -199,6 +199,37 @@ class CheckAgentDocsTest(unittest.TestCase):
         self.make_dir(".ai/skills")
         self.assert_single_violation(".claude/skills")
 
+    def test_quoted_skill_values_are_unquoted(self):
+        self.write_skill("alpha", name='"alpha"', description="'Does a thing.'")
+        self.assertEqual(self.run_check(), (0, []))
+
+    def test_skill_block_scalar_description_is_rejected(self):
+        self.write_skill("alpha", name="alpha", description=">-\n  " + "x" * 2000)
+        violation = self.assert_single_violation(".ai/skills/alpha/SKILL.md")
+        self.assertIn("block scalar", violation["message"])
+
+    def test_skill_with_utf8_bom_passes(self):
+        self.link_skills()
+        self.make_dir(".ai/skills/alpha")
+        self.write(".ai/skills/alpha/SKILL.md", "\ufeff---\nname: alpha\ndescription: Does a thing.\n---\n")
+        self.assertEqual(self.run_check(), (0, []))
+
+    def test_agent_with_unknown_model(self):
+        self.write_agent("qa.md", model="hiaku")
+        violation = self.assert_single_violation(".claude/agents/qa.md")
+        self.assertIn("hiaku", violation["message"])
+
+    def test_agent_accepts_known_models(self):
+        for model in ("opus", "sonnet", "haiku", "inherit", "claude-sonnet-5-5"):
+            with self.subTest(model=model):
+                self.write_agent("qa.md", model=model)
+                self.assertEqual(self.run_check(), (0, []))
+
+    def test_agent_name_must_equal_file_stem(self):
+        self.write_agent("qa.md", name="tester")
+        violation = self.assert_single_violation(".claude/agents/qa.md")
+        self.assertIn("tester", violation["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

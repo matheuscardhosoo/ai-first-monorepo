@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-05-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/5"
 epic_id: "AIF-05"
 spec_id: "AIF-05"
-status: "completed"
+status: "in_progress"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T10:00:00Z"
 locked_files:
@@ -66,7 +66,7 @@ locked_files:
 # Execution plan: AIF-05 native skills and subagents
 
 ## Reconciliation
-The issue was written before the skills moved. On the base branch (`aif-06`):
+The issue was written before the skills moved. On master (after AIF-06 merged):
 - The 8 old `0X-*.md` skills are already native `.ai/skills/<name>/SKILL.md` files (17 skills, with frontmatter and checklists). Names differ from the issue table (for example `discovery`, `tech-design`, `debug-rca`). Keep the existing names.
 - `.claude/skills -> ../.ai/skills` already exists.
 - Remaining: convert 7 personas to `.claude/agents/*.md` with `model:`, keep `.ai/agents/README.md`, extend `check-agent-docs.py`.
@@ -103,3 +103,4 @@ make clean
 ## Run journal
 - 2026-12-04T10:00Z · implement-issue · plan · reconciled scope against base aif-06 · next: failing tests
 - 2026-12-04T10:40Z · implement-issue · done · checker + 7 subagents moved; all gates except pre-existing ruff lint pass · next: PR
+- 2026-12-04T13:10Z · implement-issue · review · PR 29 review: quoted/block-scalar/BOM frontmatter, agent model and name checks, implementation subagents to sonnet · next: failing tests
