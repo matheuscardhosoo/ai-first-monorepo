@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-07-01"
 issue: "#7"
 epic_id: ""
 spec_id: ""
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-07"
 created_at: "2026-12-04T19:09:11Z"
-last_checkpoint: ""
+last_checkpoint: "2026-12-04T19:13:41Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -73,7 +73,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue #7 has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Uses `parse_frontmatter`, `ContextSearchEngine.search`, `MCPServer.handle_request` (read in the code).
 
 Notes on drift since the issue was written:
@@ -94,26 +94,26 @@ Notes on drift since the issue was written:
 ## 3. Test list
 | Behavior / acceptance item | Test (file :: name) | Mutation-checked |
 |---|---|---|
-| Governance absent by default, present with flag | test_engine :: test_root_governance_opt_in | |
-| Planned domain note in results | test_engine :: test_planned_domain_note | |
-| Output cap 6,000 chars + marker | test_engine :: test_context_cap | |
-| Indexer stores `status`, MAP shows planned | test_indexer :: test_planned_status_in_index_and_map | |
-| Default tools = 2; `CONTEXT_ROUTER_TOOLS=all` = 6 | test_mcp_server :: test_tools_list_default / _all | |
-| `initialize` has `instructions` ≤ 700 chars | test_mcp_server :: test_initialize_instructions | |
-| Unknown domain / empty intent / zero results → no `isError` | test_mcp_server :: test_*_success_shaped | |
-| Real exception → `isError` + retry text | test_mcp_server :: test_exception_is_error | |
-| Payload ≥ 20% lower | `python3 packages/context-router/scripts/measure_payload.py` | |
+| Governance absent by default, present with flag | test_engine :: test_root_governance_opt_in | yes |
+| Planned domain note in results | test_engine :: test_planned_domain_note | yes |
+| Output cap 6,000 chars + marker | test_engine :: test_context_cap | yes |
+| Indexer stores `status`, MAP shows planned | test_indexer :: test_planned_status_in_index_and_map | yes |
+| Default tools = 2; `CONTEXT_ROUTER_TOOLS=all` = 6 | test_mcp_server :: test_tools_list_default / _all | yes |
+| `initialize` has `instructions` ≤ 700 chars | test_mcp_server :: test_initialize_instructions | yes |
+| Unknown domain / empty intent / zero results → no `isError` | test_mcp_server :: test_*_success_shaped | yes |
+| Real exception → `isError` + retry text | test_mcp_server :: test_exception_is_error | yes |
+| Payload ≥ 20% lower | `python3 packages/context-router/scripts/measure_payload.py` | n/a (measurement) |
 
 ## 4. Steps
 - [x] **Step 0:** baseline — `avg_payload_tokens=1049.4` over 33 intents.
-- [ ] **Step 1:** root governance opt-in (engine, api, CLI `--with-root`).
-- [ ] **Step 2:** `status: planned` (indexer, MAP, engine note, 4 domains).
-- [ ] **Step 3:** tool surface (`CONTEXT_ROUTER_TOOLS=all`).
-- [ ] **Step 4:** `SERVER_INSTRUCTIONS` in `initialize`.
-- [ ] **Step 5:** success-shaped guidance in `tools/call`.
-- [ ] **Step 6:** `MAX_CONTEXT_CHARS` cap.
-- [ ] **Step 7:** tests (written first, per step).
-- [ ] **Step 8:** `make index-context`; commit `INDEX.json` + `MAP.md`.
+- [x] **Step 1:** root governance opt-in (engine, api, CLI `--with-root`).
+- [x] **Step 2:** `status: planned` (indexer, MAP, engine note, 4 domains).
+- [x] **Step 3:** tool surface (`CONTEXT_ROUTER_TOOLS=all`).
+- [x] **Step 4:** `SERVER_INSTRUCTIONS` in `initialize`.
+- [x] **Step 5:** success-shaped guidance in `tools/call`.
+- [x] **Step 6:** `MAX_CONTEXT_CHARS` cap.
+- [x] **Step 7:** tests (written first, per step).
+- [x] **Step 8:** `make index-context`; commit `INDEX.json` + `MAP.md`.
 
 ## 5. Rollback
 ```bash
@@ -121,3 +121,4 @@ git checkout -- packages/context-router apps/web/AGENTS.md apps/api-gateway/AGEN
 ```
 
 ## Run journal
+- 2026-12-04T19:13:41Z · implement-issue · AIF-07 · tests red (missing names) → green; 6 mutations each turn a test red. Payload 1049.4 → 767.8 tokens avg over 33 intents (−26.8%). eval-gate 0; 4 planned rows in MAP.md; smoke test: 2 tools + 446-char instructions; make verify 0. Fix attempts: 1 (mypy import in the script). `router_traversal.has_root_governance` now reports False (informational only, out of scope).
