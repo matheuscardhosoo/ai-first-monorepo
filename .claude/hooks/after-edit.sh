@@ -30,7 +30,7 @@ try:
         sys.exit(0)
     if os.path.basename(rel) == "AGENTS.md":
         print("INDEX")
-    elif rel.startswith(("apps/", "packages/")):
+    if rel.startswith(("apps/", "packages/")):
         script = os.path.join(os.environ["HOOK_REPO"], ".ai", "scripts", "check-locks.py")
         sys.path.insert(0, os.path.join(os.environ["HOOK_REPO"], "packages", "common"))
         spec = importlib.util.spec_from_file_location("check_locks", script)
@@ -62,12 +62,29 @@ except Exception:
 PY
 )" || RESULT=""
 
-case "$RESULT" in
-  INDEX)
-    (cd "$ROOT" 2>/dev/null && nohup make -s index-context >/dev/null 2>&1 &) >/dev/null 2>&1
-    ;;
-  CTX*)
-    printf '%s\n' "${RESULT#CTX}"
-    ;;
-esac
+# One refresh at a time: a lock directory under the git-ignored .ai/cache/.
+# A lock older than 2 minutes is stale (a killed run) and is removed.
+refresh_index() {
+  cd "$ROOT" 2>/dev/null || return 0
+  local lock=".ai/cache/index-context.lock"
+  mkdir -p .ai/cache 2>/dev/null || return 0
+  if [ -d "$lock" ] && [ -n "$(find "$lock" -maxdepth 0 -mmin +2 2>/dev/null)" ]; then
+    rmdir "$lock" 2>/dev/null
+  fi
+  mkdir "$lock" 2>/dev/null || return 0
+  make -s index-context >/dev/null 2>&1
+  rmdir "$lock" 2>/dev/null
+  return 0
+}
+
+while IFS= read -r line; do
+  case "$line" in
+    INDEX)
+      ( trap '' HUP; refresh_index </dev/null >/dev/null 2>&1 & ) >/dev/null 2>&1
+      ;;
+    CTX*)
+      printf '%s\n' "${line#CTX}"
+      ;;
+  esac
+done <<< "$RESULT"
 exit 0
