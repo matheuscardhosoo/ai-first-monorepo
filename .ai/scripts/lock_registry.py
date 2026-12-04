@@ -940,6 +940,8 @@ def heartbeat_cli(argv: Optional[List[str]] = None) -> int:
 def staged_cli() -> int:
     """`staged`: warn on staged paths locked by another plan (pre-commit, F6). Always exit 0.
 
+    Locks recorded for the current branch count as the committer's own.
+
     A human may commit anyway; CI (`make check-locks-diff`) blocks the PR.
     """
     name = "pre-commit"
@@ -951,8 +953,13 @@ def staged_cli() -> int:
     paths = [p for p in staged.stdout.split("\0") if p] if staged.returncode == 0 else []
     if not paths or not has_remote(root):
         return 0
+    branch = _git(root, ["symbolic-ref", "--short", "-q", "HEAD"]).stdout.strip()
     try:
-        found = conflicts_for(paths, current_plan(root), repo=root)
+        # Own plans: the worktree's plan id and every plan whose locks name this branch.
+        own = {current_plan(root)}
+        if branch:
+            own.update(e.record.plan for e in cached_registry(root).values() if e.record.branch == branch)
+        found = conflicts_for(paths, own, repo=root)
     except RegistryError as exc:
         print(f"{name}: warning: the lock registry was not checked: {exc}", file=sys.stderr)
         return 0

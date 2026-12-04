@@ -131,6 +131,15 @@ class PreCommitLockWarningTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, output)
         self.assertNotIn("PLAN-OTHER-01", output)
 
+    def test_lock_held_for_this_branch_is_own(self) -> None:
+        branch = _git(self.root, "symbolic-ref", "--short", "HEAD").stdout.strip()
+        _load_registry().acquire(self.root, "PLAN-MINE-01", ["packages/x/mine.py"], branch=branch)
+        self.stage("packages/x/mine.py")
+        result = _git(self.root, "commit", "-q", "-m", "change")
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output)
+        self.assertNotIn("PLAN-MINE-01", output)
+
     def test_unreachable_registry_does_not_block(self) -> None:
         _git(self.root, "remote", "set-url", "origin", os.path.join(self._tmp.name, "missing.git"))
         self.stage("packages/x/a.py")
