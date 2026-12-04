@@ -13,8 +13,14 @@ compare-and-swap on the old ref value. Time comes from the registry server's
 clock when it reports one (HTTP `Date` header), else the local clock (F8).
 Tests inject time with `clock=`.
 
-Stdlib only. Used by lock-acquire.py, lock-release.py, check-locks.py, locks.py
-and unlock.py. `python3 lock_registry.py heartbeat [--soft] <PLAN-ID>` renews.
+Edit-time checks (slice S5): `conflicts_for(paths, own_plan)` is the one collision
+function for the PreToolUse hook, the pre-commit warning and `make check-locks-diff`.
+It reads the registry through a cache in `.ai/cache/lock-registry.json` that is at
+most CACHE_TTL_S old.
+
+Stdlib only. Used by lock-acquire.py, lock-release.py, check-locks.py, locks.py,
+unlock.py and the hooks. `python3 lock_registry.py heartbeat [--soft] <PLAN-ID>`
+renews; `python3 lock_registry.py staged` warns on staged paths (pre-commit).
 """
 
 import email.utils
@@ -27,9 +33,10 @@ import re
 import socket
 import subprocess
 import sys
+import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Union
 
 Clock = Callable[[], datetime]
 
@@ -41,6 +48,9 @@ NETWORK_TIMEOUT_S = 10
 MAX_NAME_LEN = 200
 LONG_NAME_HEAD = 80
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
+CACHE_TTL_S = 60
+CACHE_FILE = os.path.join(".ai", "cache", "lock-registry.json")
+PLAN_ID_FILE = os.path.join(".ai", "cache", "plan-id")
 # Fixed identity: lock commits never carry a person's name or email.
 _GIT_IDENTITY = {
     "GIT_AUTHOR_NAME": "ai-locks",
@@ -437,6 +447,139 @@ def read_registry(repo: str, remote: str = "origin") -> Dict[str, RegistryEntry]
     raise AssertionError("unreachable")
 
 
+def _read_cache(path: str, remote: str, now_s: float, ttl: float) -> Optional[Dict[str, RegistryEntry]]:
+    """The cached registry when it is younger than `ttl` seconds, else None."""
+    if ttl <= 0:
+        return None
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+        if data.get("remote") != remote or not 0 <= now_s - float(data["read_at"]) < ttl:
+            return None
+        return {
+            item["ref"]: RegistryEntry(ref=item["ref"], sha=item["sha"],
+                                       record=LockRecord.from_message(json.dumps(item["record"])))
+            for item in data["entries"]
+        }
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _write_cache(path: str, remote: str, now_s: float, entries: Dict[str, RegistryEntry]) -> None:
+    """Best effort: a cache that cannot be written only costs one more ls-remote."""
+    data = {
+        "remote": remote,
+        "read_at": now_s,
+        "entries": [{"ref": e.ref, "sha": e.sha, "record": asdict(e.record)} for e in entries.values()],
+    }
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        temporary = f"{path}.{os.getpid()}.tmp"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump(data, handle, sort_keys=True)
+        os.replace(temporary, path)
+    except OSError:
+        pass
+
+
+def cached_registry(
+    repo: str,
+    remote: str = "origin",
+    *,
+    ttl: float = CACHE_TTL_S,
+    clock: Callable[[], float] = time.time,
+) -> Dict[str, RegistryEntry]:
+    """read_registry, cached in the worktree's `.ai/cache/` for at most `ttl` seconds."""
+    path = os.path.join(repo, CACHE_FILE)
+    now_s = clock()
+    cached = _read_cache(path, remote, now_s, ttl)
+    if cached is not None:
+        return cached
+    entries = read_registry(repo, remote)
+    _write_cache(path, remote, now_s, entries)
+    return entries
+
+
+class Conflict(NamedTuple):
+    path: str  # the path as given
+    record: LockRecord  # the other plan's lock that covers it
+
+
+def conflicts_for(
+    paths: Iterable[str],
+    own_plan: Union[str, Iterable[str]],
+    *,
+    repo: str = ".",
+    remote: str = "origin",
+    ttl: float = CACHE_TTL_S,
+    clock: Callable[[], float] = time.time,
+    now: Optional[datetime] = None,
+) -> List[Conflict]:
+    """Other plans' live locks that cover `paths` (SPEC-AIF-12 F6, F10).
+
+    A lock covers a path when `overlap` calls the pair a conflict: the same key,
+    a directory lock above it, or a public-contract file of the same domain.
+    Locks of `own_plan` (one id or several) and locks past their lease plus GRACE
+    are ignored. Same-domain warnings are not conflicts. The registry comes from
+    `cached_registry`; RegistryUnavailable and LocalGitError propagate.
+    """
+    own = {own_plan} if isinstance(own_plan, str) else set(own_plan)
+    own.discard("")
+    keys: Dict[str, str] = {}
+    for path in paths:
+        try:
+            keys.setdefault(lock_key(path), path)
+        except LockPathError:
+            continue
+    if not keys:
+        return []
+    registry = cached_registry(repo, remote, ttl=ttl, clock=clock)
+    moment = now or utcnow()
+    found: List[Conflict] = []
+    for key, path in sorted(keys.items()):
+        for entry in sorted(registry.values(), key=lambda e: e.ref):
+            held = entry.record
+            if entry.malformed or held.plan in own or stealable(held, moment):
+                continue
+            try:
+                held_key = held.key or lock_key(held.path)
+            except LockPathError:
+                continue
+            if overlap(key, False, held_key, held.directory == "true") == "conflict":
+                found.append(Conflict(path, held))
+                break
+    return found
+
+
+def owns(paths: Iterable[str], plan: str, *, repo: str = ".", remote: str = "origin",
+         ttl: float = CACHE_TTL_S, clock: Callable[[], float] = time.time) -> List[str]:
+    """The paths that `plan` itself locks (same key or a directory lock above), from the cache."""
+    registry = cached_registry(repo, remote, ttl=ttl, clock=clock)
+    mine = [(e.record.key or lock_key(e.record.path), e.record.directory == "true")
+            for e in registry.values() if not e.malformed and e.record.plan == plan]
+    held: List[str] = []
+    for path in paths:
+        try:
+            key = lock_key(path)
+        except LockPathError:
+            continue
+        if any(key == other or (is_dir and covers(other, key)) for other, is_dir in mine):
+            held.append(path)
+    return held
+
+
+def current_plan(root: str) -> str:
+    """The worktree's plan id: $AI_PLAN_ID, else `.ai/cache/plan-id`, else ''."""
+    plan = os.environ.get("AI_PLAN_ID", "").strip()
+    if not plan:
+        try:
+            with open(os.path.join(root, PLAN_ID_FILE), encoding="utf-8") as handle:
+                plan = handle.read().strip()
+        except OSError:
+            plan = ""
+    return os.path.splitext(os.path.basename(plan))[0] if plan else ""
+
+
 def _record_commit(repo: str, record: LockRecord) -> str:
     tree = _git(repo, ["hash-object", "-t", "tree", "-w", "--stdin"], stdin="")
     if tree.returncode != 0:
@@ -794,8 +937,36 @@ def heartbeat_cli(argv: Optional[List[str]] = None) -> int:
     return code
 
 
+def staged_cli() -> int:
+    """`staged`: warn on staged paths locked by another plan (pre-commit, F6). Always exit 0.
+
+    A human may commit anyway; CI (`make check-locks-diff`) blocks the PR.
+    """
+    name = "pre-commit"
+    top = _git(os.getcwd(), ["rev-parse", "--show-toplevel"])
+    if top.returncode != 0:
+        return 0
+    root = top.stdout.strip()
+    staged = _git(root, ["diff", "--cached", "--name-only", "-z"])
+    paths = [p for p in staged.stdout.split("\0") if p] if staged.returncode == 0 else []
+    if not paths or not has_remote(root):
+        return 0
+    try:
+        found = conflicts_for(paths, current_plan(root), repo=root)
+    except RegistryError as exc:
+        print(f"{name}: warning: the lock registry was not checked: {exc}", file=sys.stderr)
+        return 0
+    for conflict in found:
+        print(f"{name}: warning: {conflict.path} is locked by {conflict.record.describe()}. "
+              f"CI will block this change; wait, or ask a human to run make unlock PLAN={conflict.record.plan}.",
+              file=sys.stderr)
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) == 2 and sys.argv[1] == "staged":
+        sys.exit(staged_cli())
     if len(sys.argv) < 2 or sys.argv[1] != "heartbeat":
-        print("usage: lock_registry.py heartbeat [--soft] <PLAN-ID>", file=sys.stderr)
+        print("usage: lock_registry.py heartbeat [--soft] <PLAN-ID> | staged", file=sys.stderr)
         sys.exit(2)
     sys.exit(heartbeat_cli(sys.argv[2:]))

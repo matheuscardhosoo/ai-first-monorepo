@@ -19,6 +19,10 @@ help: ## Display available commands
 check-locks: ## Audit docs/plans/ and origin's lock registry for file lock conflicts
 	@python3 .ai/scripts/check-locks.py
 
+.PHONY: check-locks-diff
+check-locks-diff: ## Fail when the branch diff since BASE changes a path another plan locks (usage: make check-locks-diff [BASE=origin/master])
+	@python3 .ai/scripts/check-locks.py --diff "$(or $(BASE),origin/master)"
+
 .PHONY: lock-acquire
 lock-acquire: ## Lock a plan's locked_files in origin's refs/ai-locks/* (usage: make lock-acquire PLAN=PLAN-AIF-21-01)
 	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-acquire PLAN=PLAN-AIF-21-01"; exit 2; fi
@@ -128,7 +132,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean

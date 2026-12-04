@@ -17,11 +17,18 @@ Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` 
 unreachable registry, drift (an in_progress plan with no registry lock), two plans that change
 different files in one domain, and a `mode: shared-read` lock (not enforced). An unreachable
 registry does not block a commit; `make lock-acquire` is the step that fails closed.
+
+`--diff BASE` (`make check-locks-diff`, SPEC-AIF-12 F6/F10) checks only the paths the
+branch changes since its merge base with BASE: a path that another plan locks in the
+registry (lock_registry.conflicts_for) is a violation. Own plans are $AI_PLAN_ID and
+every docs/plans/PLAN-*.md the diff touches.
 """
 
+import argparse
 import os
 import glob
 import re
+import subprocess
 import sys
 from typing import Dict, List, Set, Tuple, Union
 
@@ -135,7 +142,18 @@ class LockValidator(BaseAgenticValidator):
     rule_name: str = "Multi-agent file lock collision"
     validator_name: str = "check_locks"
 
+    @classmethod
+    def create_parser(cls) -> argparse.ArgumentParser:
+        parser = super().create_parser()
+        parser.add_argument("--diff", metavar="BASE", default=None,
+                            help="Check only the branch diff since BASE against the lock registry")
+        return parser
+
     def execute_validation(self):
+        base = getattr(self.args, "diff", None)
+        if base:
+            self.check_diff(base)
+            return
         plans_dir = os.path.join(self.repo_root, "docs", "plans")
         active_locks: Dict[str, Tuple[str, str]] = {}  # key -> (path as written, plan file)
         plan_keys: Dict[str, Dict[str, str]] = {}  # plan id -> {key: path as written}
@@ -315,6 +333,57 @@ class LockValidator(BaseAgenticValidator):
                     f"drift: {plan_id} locks {missing} path(s) with no registry lock; run make lock-acquire PLAN={plan_id}"
                 )
         return {entry.record.plan for entry in entries.values() if not entry.malformed}
+
+    def _git(self, *args: str) -> "subprocess.CompletedProcess[str]":
+        return subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, text=True,
+                              timeout=60, check=False)
+
+    def check_diff(self, base: str) -> None:
+        """Paths changed since the merge base with `base` that another plan locks: violations."""
+        warnings: List[str] = []
+        self.metadata["base"] = base
+        merge_base = self._git("merge-base", base, "HEAD")
+        if merge_base.returncode != 0:
+            self.add_violation(
+                file=".",
+                rule=COLLISION_RULE,
+                message=f"Cannot diff against '{base}': {merge_base.stderr.strip() or 'no merge base'}",
+                fix="Fetch it (git fetch origin) or pass another base: make check-locks-diff BASE=<ref>.",
+            )
+            return
+        listed = self._git("diff", "--name-only", "-z", "--no-renames", merge_base.stdout.strip(), "HEAD")
+        paths = sorted(p for p in listed.stdout.split("\0") if p)
+        self.checked_count = len(paths)
+        self.metadata["diff_paths"] = len(paths)
+        own = {lock_registry.current_plan(self.repo_root)}
+        own.update(os.path.splitext(os.path.basename(p))[0] for p in paths
+                   if p.startswith("docs/plans/PLAN-") and p.endswith(".md"))
+        own.discard("")
+        self.metadata["own_plans"] = sorted(own)
+        if paths and not lock_registry.has_remote(self.repo_root):
+            self.metadata["registry"] = "skipped"
+            warnings.append("no 'origin' remote: the branch diff was not checked against the lock registry.")
+        elif paths:
+            try:
+                found = lock_registry.conflicts_for(paths, own, repo=self.repo_root, ttl=0)
+                self.metadata["registry"] = "ok"
+            except lock_registry.RegistryError as exc:
+                self.metadata["registry"] = "unavailable"
+                warnings.append(f"the branch diff was not checked against the lock registry: {exc}")
+                found = []
+            for conflict in found:
+                self.add_violation(
+                    file=conflict.path,
+                    rule=COLLISION_RULE,
+                    message=f"Collision: this branch changes '{conflict.path}', locked in the registry by "
+                            f"{conflict.record.describe()}",
+                    fix=f"Revert the change to '{conflict.path}', or wait for '{conflict.record.plan}' to "
+                        "release it. If the lock is stale, ask a human (make unlock).",
+                )
+        warnings = [" ".join(warning.split()) for warning in warnings]
+        for warning in warnings:
+            print(f"check-locks: warning: {warning}", file=sys.stderr)
+        self.metadata["warnings"] = warnings
 
 
 if __name__ == "__main__":

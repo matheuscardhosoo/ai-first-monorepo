@@ -426,8 +426,9 @@ class DiffCheckTest(unittest.TestCase):
         self.assertIn("origin/nope", payload["violations"][0]["message"])
 
     def test_no_origin_warns_and_passes(self):
+        self.commit("packages/x/a.py", "changed\n")
         _git(self.root, "remote", "remove", "origin")
-        code, payload, err = self.run_diff(base="master")
+        code, payload, err = self.run_diff(base="HEAD~1")
         self.assertEqual(code, 0, payload)
         self.assertIn("origin", err)
 
