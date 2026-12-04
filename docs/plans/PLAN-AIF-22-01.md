@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-22-01"
 issue: "#37"
 epic_id: ""
 spec_id: "SPEC-AIF-12"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-22"
 created_at: "2026-12-04T18:30:29Z"
-last_checkpoint: ""
+last_checkpoint: "2026-12-04T18:40:00Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -66,12 +66,12 @@ Issue #37 (`ready`), SPEC-AIF-12 slice S2, sections 4 and 5 (F1, F4, F8). Q2 ans
 | `make locks` states expiring / expired / orphan | `StateTest.*` | — |
 
 ## 4. Steps
-- [ ] **Step 1:** clock parameter (`clock=` on acquire / heartbeat / states) — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 2:** `make agent-heartbeat PLAN=<id>`, compare-and-swap; called from `lint`, `test`, `verify` when `AI_PLAN_ID` is set
-- [ ] **Step 3:** steal after `lease_until` + 10 min with compare-and-swap; record previous owner; registry time, not local clock (F8)
-- [ ] **Step 4:** `make locks` table (`.ai/scripts/locks.py`)
-- [ ] **Step 5:** `make unlock PLAN=<id>` (`.ai/scripts/unlock.py`)
-- [ ] **Step 6:** tests
+- [x] **Step 1:** clock parameter (`clock=` on acquire / heartbeat / states) — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 2:** `make agent-heartbeat PLAN=<id>`, compare-and-swap; called from `lint`, `test`, `verify` when `AI_PLAN_ID` is set
+- [x] **Step 3:** steal after `lease_until` + 10 min with compare-and-swap; record previous owner; registry time, not local clock (F8)
+- [x] **Step 4:** `make locks` table (`.ai/scripts/locks.py`)
+- [x] **Step 5:** `make unlock PLAN=<id>` (`.ai/scripts/unlock.py`)
+- [x] **Step 6:** tests
 
 ## 5. Rollback
 ```bash
@@ -81,8 +81,8 @@ make lock-release PLAN=PLAN-AIF-22-01
 ```
 
 ## Checkpoint
-- Last finished step: plan written
-- Next step: tests (red)
+- Last finished step: Step 6 (all steps done)
+- Next step: none
 - Open failure and hypothesis: —
 - Open questions (posted on the issue): —
 
@@ -92,3 +92,6 @@ make lock-release PLAN=PLAN-AIF-22-01
 
 ## Run journal
 - 2026-12-04T18:30Z · implement-issue · plan · plan and locks written · next: check-locks, lock-acquire, red tests
+- 2026-12-04T18:32Z · implement-issue · red · 24 new tests fail (d97ea2f) · next: registry code
+- 2026-12-04T18:38Z · implement-issue · green · clock, registry time (server Date header, else local), heartbeat, steal, locks.py, unlock.py, Makefile (3bab926); 6 mutations each turn a test red · next: verify
+- 2026-12-04T18:40Z · implement-issue · done · make verify passes; `make locks` and `AI_PLAN_ID=… make lint` tried on the real origin · next: lock-release
