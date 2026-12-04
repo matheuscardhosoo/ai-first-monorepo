@@ -1,15 +1,15 @@
-# Agent Roles & Personas Directory
+# Agent personas
 
-This directory defines specialized agent personas and configurations for multi-agent platforms (e.g., Gemini Antigravity, Claude Code, CrewAI, AutoGen, MetaGPT).
+The subagent definitions moved to `.claude/agents/<name>.md`. Claude Code loads them natively. Each file pins the model tier in its `model:` frontmatter, as set by `.ai/cost-optimization.md` (Lever 2).
 
-## Defined Roles
-
-| Role | Skill | Focus |
+| Role | Skill | Model |
 | :--- | :--- | :--- |
-| **Product Manager** | `discovery` | Problem definition, anti-contamination, BDD criteria |
-| **Staff Architect** | `tech-design` | Failure modes, monorepo boundaries, interface contracts |
-| **Senior Engineer** | `implement-issue` | Lock acquisition, safe implementation, TDD |
-| **QA Automation Lead** | `test-validation` | Unit test isolation, adversarial edge cases |
-| **Gatekeeper** | `review-pr`| Dual-alignment PR audit, security, lock release |
-| **SRE / Healer** | `debug-rca`| Reproduction test first, 5-Whys RCA, memory loop |
-| **Evaluator** | `tech-debt-audit` | Tech debt audit, AI smell detection, refactoring proposals |
+| `product-manager` | `discovery` | opus |
+| `staff-architect` | `tech-design` | opus |
+| `senior-engineer` | `implement-issue` | haiku |
+| `qa-engineer` | `test-validation` | haiku |
+| `gatekeeper` | `review-pr` | opus |
+| `sre-healer` | `debug-rca` | sonnet |
+| `evaluator` | `tech-debt-audit` | haiku |
+
+Edit the files in `.claude/agents/`. `make check-agent-docs` checks that each has `name`, `description` and `model`.

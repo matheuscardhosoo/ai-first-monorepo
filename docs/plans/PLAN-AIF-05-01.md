@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-05-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/5"
 epic_id: "AIF-05"
 spec_id: "AIF-05"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T10:00:00Z"
 locked_files:
@@ -74,7 +74,7 @@ The issue was written before the skills moved. On the base branch (`aif-06`):
 
 ## 1. Pre-flight
 - [x] Issue has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified (`BaseAgenticValidator`, `add_violation`, `checked_count`).
 
 ## 2. Locks
@@ -88,10 +88,10 @@ See `locked_files`. `docs/plans/PLAN-AIF-05-01.md` and the agent files are the o
 | `.claude/skills` points to `../.ai/skills` | test_check_agent_docs.py :: symlink test | yes |
 
 ## 4. Steps
-- [ ] **Step 1:** Add failing tests for skills, agents and the symlink — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 2:** Extend `check-agent-docs.py` — verify: same command
-- [ ] **Step 3:** Move personas to `.claude/agents/` with frontmatter; keep `.ai/agents/README.md` — verify: `grep -L "^model:" .claude/agents/*.md`
-- [ ] **Step 4:** Fix references, run `make index-context` — verify: `make verify`
+- [x] **Step 1:** Add failing tests for skills, agents and the symlink — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 2:** Extend `check-agent-docs.py` — verify: same command
+- [x] **Step 3:** Move personas to `.claude/agents/` with frontmatter; keep `.ai/agents/README.md` — verify: `grep -L "^model:" .claude/agents/*.md`
+- [x] **Step 4:** Fix references, run `make index-context` — verify: `make verify`
 
 ## 5. Rollback
 ```bash
@@ -102,3 +102,4 @@ make clean
 
 ## Run journal
 - 2026-12-04T10:00Z · implement-issue · plan · reconciled scope against base aif-06 · next: failing tests
+- 2026-12-04T10:40Z · implement-issue · done · checker + 7 subagents moved; all gates except pre-existing ruff lint pass · next: PR
