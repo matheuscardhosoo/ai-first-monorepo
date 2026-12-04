@@ -2,7 +2,7 @@ import os
 import unittest
 import tempfile
 import shutil
-from context_router.engine import ContextSearchEngine
+from context_router.engine import ContextSearchEngine, MAX_CONTEXT_CHARS, PLANNED_NOTE
 from fixture_repo import create_fixture_repo
 
 
@@ -87,9 +87,54 @@ class TestContextSearchEngine(unittest.TestCase):
         self._write_root("# Root Title\n\nSummary.\n\n## Other\n1. **Old style:** rule.\n")
         gov = self.engine._get_root_governance()
         self.assertEqual(gov["invariants"], [])
-        synth = self.engine.search("auth middleware", top_k=1)["synthesized_context"]
-        self.assertTrue(synth.startswith("### Universal Root Governance (Always-On SOT: AGENTS.md)"))
+        synth = self.engine.search("auth middleware", top_k=1, include_root_governance=True)["synthesized_context"]
+        self.assertTrue(synth.startswith("### Universal Root Governance (AGENTS.md)"))
         self.assertNotIn("**Core Monorepo Invariants:**", synth)
+
+    def test_root_governance_opt_in(self):
+        self.engine.build_index()
+        default = self.engine.search("auth middleware", top_k=1)
+        self.assertNotIn("root_governance", default)
+        self.assertNotIn("Root Governance", default["synthesized_context"])
+        self.assertNotIn("Unidirectional Dependency", default["synthesized_context"])
+
+        opted = self.engine.search("auth middleware", top_k=1, include_root_governance=True)
+        self.assertEqual(opted["root_governance"]["source"], "AGENTS.md")
+        self.assertTrue(opted["synthesized_context"].startswith("### Universal Root Governance (AGENTS.md)"))
+        self.assertIn("Unidirectional Dependency", opted["synthesized_context"])
+
+    def test_planned_domain_note(self):
+        path = os.path.join(self.repo_root, "packages/database/AGENTS.md")
+        with open(path, "r", encoding="utf-8") as f:
+            text = f.read()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("---\nstatus: planned\n---\n" + text)
+        self.engine.build_index()
+
+        res = self.engine.search("PostgreSQL connection pool and transactions", top_k=1)
+        self.assertEqual(res["primary_domain"], "packages/database")
+        self.assertTrue(res["results"][0]["planned"])
+        block = res["synthesized_context"].split("1. **[packages/database]", 1)[1]
+        self.assertTrue(block.split("\n", 1)[1].lstrip().startswith(PLANNED_NOTE))
+
+        auth = self.engine.search("Implement auth middleware", top_k=1)
+        self.assertFalse(auth["results"][0]["planned"])
+        self.assertNotIn(PLANNED_NOTE, auth["synthesized_context"])
+
+    def test_context_cap(self):
+        path = os.path.join(self.repo_root, "packages/auth/AGENTS.md")
+        with open(path, "a", encoding="utf-8") as f:
+            for i in range(40):
+                f.write(f"\n## {i}. Auth middleware rule {i}\n\n" + ("Auth middleware token rule. " * 40) + "\n")
+        self.engine.build_index()
+        # Long excerpts come from summaries; force long ones by asking for many sections.
+        res = self.engine.search("auth middleware token rule", top_k=40)
+        synth = res["synthesized_context"]
+        self.assertLessEqual(len(synth), MAX_CONTEXT_CHARS)
+        self.assertTrue(synth.endswith("[truncated — narrow with domain=packages/auth]"))
+
+        short = self.engine.search("auth middleware", top_k=1)["synthesized_context"]
+        self.assertNotIn("[truncated", short)
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
+import os
 import unittest
-from context_router.mcp_server import MCPServer
+from unittest import mock
+from context_router.mcp_server import MCPServer, SERVER_INSTRUCTIONS
 
 
 class TestMCPServer(unittest.TestCase):
@@ -28,9 +30,52 @@ class TestMCPServer(unittest.TestCase):
         resp = self.server.handle_request(req)
         tools = resp["result"]["tools"]
         tool_names = [t["name"] for t in tools]
-        self.assertIn("search_context", tool_names)
-        self.assertIn("get_topological_map", tool_names)
-        self.assertIn("get_domain_context", tool_names)
+        self.assertEqual(tool_names, ["search_context", "get_domain_context"])
+
+    def test_tools_list_all(self):
+        with mock.patch.dict(os.environ, {"CONTEXT_ROUTER_TOOLS": "all"}):
+            server = MCPServer()
+        resp = server.handle_request({"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
+        self.assertEqual(len(resp["result"]["tools"]), 6)
+
+    def test_initialize_instructions(self):
+        resp = self.server.handle_request({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}})
+        instructions = resp["result"]["instructions"]
+        self.assertEqual(instructions, SERVER_INSTRUCTIONS)
+        self.assertLessEqual(len(instructions), 700)
+        self.assertIn("search_context", instructions)
+        self.assertIn("MAP.md", instructions)
+
+    def _call(self, name, arguments):
+        return self.server.handle_request(
+            {"jsonrpc": "2.0", "id": 9, "method": "tools/call", "params": {"name": name, "arguments": arguments}}
+        )["result"]
+
+    def test_unknown_domain_success_shaped(self):
+        result = self._call("get_domain_context", {"domain": "packages/nope"})
+        self.assertNotIn("isError", result)
+        text = result["content"][0]["text"]
+        self.assertIn('No domain matched "packages/nope"', text)
+        self.assertIn("packages/context-router", text)
+        self.assertIn("get_domain_context", text)
+
+    def test_empty_intent_success_shaped(self):
+        result = self._call("search_context", {"intent": "  "})
+        self.assertNotIn("isError", result)
+        self.assertIn("intent", result["content"][0]["text"])
+
+    def test_zero_results_success_shaped(self):
+        result = self._call("search_context", {"intent": "auth middleware", "domain": "packages/nope"})
+        self.assertNotIn("isError", result)
+        text = result["content"][0]["text"]
+        self.assertIn('No domain matched "packages/nope"', text)
+        self.assertIn("MAP.md", text)
+
+    def test_exception_is_error(self):
+        with mock.patch("context_router.mcp_server.search_context", side_effect=RuntimeError("boom")):
+            result = self._call("search_context", {"intent": "auth"})
+        self.assertTrue(result["isError"])
+        self.assertIn("Retry once; if it fails again, fall back to MAP.md.", result["content"][0]["text"])
 
     def test_tools_call_search(self):
         req = {
@@ -51,19 +96,19 @@ class TestMCPServer(unittest.TestCase):
         self.assertEqual(content[0]["type"], "text")
         self.assertIn("packages/auth", content[0]["text"])
 
-    def test_tools_call_get_map(self):
+    def test_tools_call_get_domain(self):
         req = {
             "jsonrpc": "2.0",
             "id": 4,
             "method": "tools/call",
             "params": {
-                "name": "get_topological_map",
-                "arguments": {},
+                "name": "get_domain_context",
+                "arguments": {"domain": "packages/context-router"},
             },
         }
         resp = self.server.handle_request(req)
         content = resp["result"]["content"]
-        self.assertIn("Monorepo Context Topology Map", content[0]["text"])
+        self.assertIn("Context Router Domain Specification", content[0]["text"])
 
 
 if __name__ == "__main__":

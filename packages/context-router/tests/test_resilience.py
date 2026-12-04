@@ -21,21 +21,21 @@ class TestResilienceFeatures(unittest.TestCase):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
         self.fixture.cleanup()
 
-    def test_always_on_root_governance(self):
-        """Verify root governance is unconditionally pinned to the top of synthesized context."""
+    def test_opt_in_root_governance(self):
+        """Verify root governance is pinned to the top when the caller asks for it (AIF-07: opt-in)."""
         queries = [
             "Where is the auth middleware?",
             "Configure PostgreSQL connection pool",
             "CSS single page application routing",
         ]
         for q in queries:
-            res = self.engine.search(q, top_k=2)
+            res = self.engine.search(q, top_k=2, include_root_governance=True)
             self.assertIn("root_governance", res)
             self.assertEqual(res["root_governance"]["source"], "AGENTS.md")
             self.assertGreater(len(res["root_governance"]["invariants"]), 2)
 
             synth = res["synthesized_context"]
-            self.assertTrue(synth.startswith("### Universal Root Governance (Always-On SOT: AGENTS.md)"))
+            self.assertTrue(synth.startswith("### Universal Root Governance (AGENTS.md)"))
             self.assertIn("Unidirectional Dependency", synth)
 
     def test_cross_domain_dependencies(self):
