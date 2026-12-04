@@ -10,12 +10,16 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPTS = os.path.join(REPO_ROOT, ".ai", "scripts")
 ACQUIRE = os.path.join(SCRIPTS, "lock-acquire.py")
 RELEASE = os.path.join(SCRIPTS, "lock-release.py")
+REGISTRY = os.path.join(SCRIPTS, "lock_registry.py")
+LOCKS = os.path.join(SCRIPTS, "locks.py")
+UNLOCK = os.path.join(SCRIPTS, "unlock.py")
 
 
 def _load_module():
@@ -377,6 +381,242 @@ class CliTest(OriginTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("released: packages/x/a.py", result.stdout)
         self.assertEqual(self.remote_refs(), [])
+
+
+def at(text):
+    """A fixed clock for the registry: returns the UTC time `text` (YYYY-MM-DDTHH:MM:SSZ)."""
+    moment = datetime.strptime(text, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return lambda: moment
+
+
+class LeaseTest(OriginTestCase):
+    """AIF-22: lease, heartbeat and steal, with an injected clock."""
+
+    START = "2026-12-04T10:00:00Z"  # lease_until is 14:00:00Z
+
+    def lease_of(self, repo, ref="refs/ai-locks/packages__x__a.py"):
+        return lock_registry.read_registry(repo)[ref].record
+
+    def test_clock_sets_acquired_at_and_lease(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], clock=at(self.START))
+        record = self.lease_of(self.a)
+        self.assertEqual(record.acquired_at, "2026-12-04T10:00:00Z")
+        self.assertEqual(record.lease_until, "2026-12-04T14:00:00Z")
+
+    def test_steal_after_grace_succeeds(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], agent="agent-a", clock=at(self.START))
+        result = lock_registry.acquire(self.b, "PLAN-B", ["packages/x/a.py"], clock=at("2026-12-04T14:11:00Z"))
+        self.assertEqual(result.stolen, ["packages/x/a.py"])
+        self.assertEqual(result.added, [])
+        record = self.lease_of(self.b)
+        self.assertEqual(record.plan, "PLAN-B")
+        self.assertEqual(record.lease_until, "2026-12-04T18:11:00Z")
+        self.assertIn("PLAN-A", record.previous_owner)
+        self.assertIn("agent-a", record.previous_owner)
+
+    def test_steal_before_lease_end_refused(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], clock=at(self.START))
+        with self.assertRaises(lock_registry.LockConflict):
+            lock_registry.acquire(self.b, "PLAN-B", ["packages/x/a.py"], clock=at("2026-12-04T13:59:00Z"))
+        self.assertEqual(self.plans_holding(), ["PLAN-A"])
+
+    def test_steal_inside_grace_refused(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], clock=at(self.START))
+        with self.assertRaises(lock_registry.LockConflict):
+            lock_registry.acquire(self.b, "PLAN-B", ["packages/x/a.py"], clock=at("2026-12-04T14:09:00Z"))
+        self.assertEqual(self.plans_holding(), ["PLAN-A"])
+
+    def test_steal_loses_cas_to_heartbeat(self):
+        """The thief read an expired record, then the owner renewed: the steal must change nothing."""
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"], clock=at(self.START))
+        stale = lock_registry.read_registry(self.b)
+        lock_registry.heartbeat(self.a, "PLAN-A", clock=at("2026-12-04T14:20:00Z"))
+        real_read = lock_registry.read_registry
+        calls = []
+
+        def stale_then_real(repo, remote="origin"):
+            calls.append(repo)
+            return stale if len(calls) == 1 else real_read(repo, remote)
+
+        with mock.patch.object(lock_registry, "read_registry", stale_then_real):
+            with self.assertRaises(lock_registry.LockConflict):
+                lock_registry.acquire(self.b, "PLAN-B", ["packages/x/a.py"], clock=at("2026-12-04T14:21:00Z"))
+        record = self.lease_of(self.a)
+        self.assertEqual(record.plan, "PLAN-A")
+        self.assertEqual(record.lease_until, "2026-12-04T18:20:00Z")
+
+    def test_heartbeat_renews_every_path_of_plan(self):
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py", "Makefile"], clock=at(self.START))
+        lock_registry.acquire(self.b, "PLAN-B", ["packages/x/b.py"], clock=at(self.START))
+        renewed = lock_registry.heartbeat(self.a, "PLAN-A", clock=at("2026-12-04T12:30:00Z"))
+        self.assertEqual(renewed, ["Makefile", "packages/x/a.py"])
+        registry = lock_registry.read_registry(self.a)
+        for ref in ["refs/ai-locks/makefile", "refs/ai-locks/packages__x__a.py"]:
+            with self.subTest(ref=ref):
+                self.assertEqual(registry[ref].record.lease_until, "2026-12-04T16:30:00Z")
+                self.assertEqual(registry[ref].record.acquired_at, "2026-12-04T10:00:00Z")
+                self.assertEqual(registry[ref].record.renewed_at, "2026-12-04T12:30:00Z")
+        self.assertEqual(registry["refs/ai-locks/packages__x__b.py"].record.lease_until, "2026-12-04T14:00:00Z")
+
+    def test_heartbeat_of_plan_without_locks_raises(self):
+        with self.assertRaises(lock_registry.NoLocksHeld):
+            lock_registry.heartbeat(self.a, "PLAN-A", clock=at(self.START))
+
+
+class StateTest(unittest.TestCase):
+    """AIF-22: `make locks` states live | expiring | expired | orphan."""
+
+    def record(self, lease_until="2026-12-04T14:00:00Z"):
+        return lock_registry.LockRecord(
+            path="a", key="a", plan="PLAN-A", acquired_at="2026-12-04T10:00:00Z", lease_until=lease_until
+        )
+
+    def state(self, now, known=True, record=None):
+        moment = at(now)()
+        return lock_registry.lock_state(record or self.record(), moment, plan_known=known)
+
+    def test_states(self):
+        self.assertEqual(self.state("2026-12-04T11:00:00Z"), "live")
+        self.assertEqual(self.state("2026-12-04T13:45:00Z"), "expiring")
+        self.assertEqual(self.state("2026-12-04T14:00:01Z"), "expired")
+        self.assertEqual(self.state("2026-12-04T11:00:00Z", known=False), "orphan")
+
+    def test_unreadable_lease_is_expired(self):
+        self.assertEqual(self.state("2026-12-04T11:00:00Z", record=self.record(lease_until="")), "expired")
+
+
+class RegistryTimeTest(unittest.TestCase):
+    """AIF-22 / F8: the lease is compared with the registry's time, not the local clock."""
+
+    TRACE = (
+        "18:00:00.000000 http.c:756  <= Recv header, 0000000017 bytes (0x00000011)\n"
+        "18:00:00.000000 http.c:768  <= Recv header: HTTP/2 200\n"
+        "18:00:00.000000 http.c:768  <= Recv header: date: Fri, 04 Dec 2026 18:00:05 GMT\n"
+    )
+
+    def test_parses_server_date_header(self):
+        self.assertEqual(
+            lock_registry.parse_server_date(self.TRACE),
+            datetime(2026, 12, 4, 18, 0, 5, tzinfo=timezone.utc),
+        )
+
+    def test_no_date_header_gives_none(self):
+        self.assertIsNone(lock_registry.parse_server_date("no headers here\n"))
+
+    def test_registry_now_falls_back_to_local_for_file_remote(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            origin = os.path.join(tmp, "origin.git")
+            _git(tmp, "init", "-q", "--bare", origin)
+            clone = os.path.join(tmp, "a")
+            _git(tmp, "clone", "-q", origin, clone)
+            clock = lock_registry.registry_now(clone, local=at("2026-12-04T10:00:00Z"))
+        self.assertEqual(clock.source, "local")
+        self.assertEqual(clock.now, at("2026-12-04T10:00:00Z")())
+
+    def test_registry_now_uses_server_date_and_reports_skew(self):
+        trace = mock.Mock(returncode=0, stdout="", stderr=self.TRACE)
+        with mock.patch.object(lock_registry, "_git", return_value=trace):
+            clock = lock_registry.registry_now("/nowhere", local=at("2026-12-04T17:40:00Z"))
+        self.assertEqual(clock.source, "server")
+        self.assertEqual(clock.now, datetime(2026, 12, 4, 18, 0, 5, tzinfo=timezone.utc))
+        self.assertEqual(clock.skew, timedelta(minutes=20, seconds=5))
+        self.assertTrue(clock.skew_warning())
+
+
+class LeaseCliTest(OriginTestCase):
+    """AIF-22: make agent-heartbeat, make locks and make unlock as commands."""
+
+    def write_plan(self, repo, plan_id, paths):
+        plans = os.path.join(repo, "docs", "plans")
+        os.makedirs(plans, exist_ok=True)
+        with open(os.path.join(plans, f"{plan_id}.md"), "w", encoding="utf-8") as f:
+            f.write(_plan_text(plan_id, paths))
+
+    def run_script(self, args, repo, stdin=""):
+        return subprocess.run(
+            [sys.executable, *args], cwd=repo, capture_output=True, text=True, timeout=120, input=stdin
+        )
+
+    def test_heartbeat_cli_renews(self):
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"], clock=at("2026-12-04T10:00:00Z"))
+        result = self.run_script([REGISTRY, "heartbeat", "PLAN-A-01"], self.a)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("renewed: packages/x/a.py", result.stdout)
+        record = lock_registry.read_registry(self.a)["refs/ai-locks/packages__x__a.py"].record
+        self.assertGreater(record.lease_until, "2026-12-04T14:00:00Z")
+
+    def test_heartbeat_cli_without_locks_fails_unless_soft(self):
+        hard = self.run_script([REGISTRY, "heartbeat", "PLAN-A-01"], self.a)
+        self.assertNotEqual(hard.returncode, 0)
+        soft = self.run_script([REGISTRY, "heartbeat", "--soft", "PLAN-A-01"], self.a)
+        self.assertEqual(soft.returncode, 0, soft.stderr)
+        self.assertIn("warning", soft.stderr)
+
+    def test_soft_heartbeat_unreachable_exits_zero(self):
+        _git(self.a, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        soft = self.run_script([REGISTRY, "heartbeat", "--soft", "PLAN-A-01"], self.a)
+        self.assertEqual(soft.returncode, 0, soft.stderr)
+        self.assertIn("warning", soft.stderr)
+
+    def test_locks_one_live_row(self):
+        self.write_plan(self.a, "PLAN-A-01", ["packages/x/a.py"])
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"], agent="agent-a")
+        result = self.run_script([LOCKS], self.a)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = [line for line in result.stdout.splitlines() if "packages/x/a.py" in line]
+        self.assertEqual(len(rows), 1, result.stdout)
+        self.assertIn("PLAN-A-01", rows[0])
+        self.assertIn("agent-a", rows[0])
+        self.assertTrue(rows[0].rstrip().endswith("live"), rows[0])
+        header = result.stdout.splitlines()[0].split()
+        self.assertEqual(header, ["PATH", "PLAN", "AGENT", "HOST", "AGE", "LEFT", "STATE"])
+
+    def test_locks_marks_orphan_and_expired(self):
+        lock_registry.acquire(self.a, "PLAN-GONE-01", ["packages/x/a.py"])
+        self.write_plan(self.a, "PLAN-OLD-01", ["packages/x/b.py"])
+        lock_registry.acquire(self.a, "PLAN-OLD-01", ["packages/x/b.py"], clock=at("2020-01-01T00:00:00Z"))
+        result = self.run_script([LOCKS], self.a)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        rows = {line.split()[0]: line.split()[-1] for line in result.stdout.splitlines()[1:] if line.strip()}
+        self.assertEqual(rows, {"packages/x/a.py": "orphan", "packages/x/b.py": "expired"})
+
+    def test_locks_with_empty_registry(self):
+        result = self.run_script([LOCKS], self.a)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no locks", result.stdout)
+
+    def test_unlock_live_without_force_refused(self):
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"], agent="agent-a")
+        result = self.run_script([UNLOCK, "PLAN-A-01"], self.b)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("PLAN-A-01", result.stdout + result.stderr)
+        self.assertIn("FORCE=1", result.stderr)
+        self.assertEqual(self.plans_holding(), ["PLAN-A-01"])
+
+    def test_unlock_force_with_wrong_confirmation_refused(self):
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"])
+        result = self.run_script([UNLOCK, "PLAN-A-01", "--force"], self.b, stdin="yes\n")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.plans_holding(), ["PLAN-A-01"])
+
+    def test_unlock_force_with_confirmation_deletes(self):
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py", "Makefile"])
+        lock_registry.acquire(self.a, "PLAN-B-01", ["packages/x/b.py"])
+        result = self.run_script([UNLOCK, "PLAN-A-01", "--force"], self.b, stdin="PLAN-A-01\n")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.remote_refs(), ["refs/ai-locks/packages__x__b.py"])
+        self.assertIn("status: failed", result.stdout)
+
+    def test_unlock_expired_without_force_deletes(self):
+        lock_registry.acquire(self.a, "PLAN-A-01", ["packages/x/a.py"], clock=at("2020-01-01T00:00:00Z"))
+        result = self.run_script([UNLOCK, "PLAN-A-01"], self.b)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.remote_refs(), [])
+
+    def test_unlock_unknown_plan(self):
+        result = self.run_script([UNLOCK, "PLAN-NONE-01"], self.b)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("holds no lock", result.stdout)
 
 
 if __name__ == "__main__":
