@@ -34,6 +34,7 @@ Load `git-workflow` → "Start". Branch: `<id-lowercase>-<slug>`. Comment on the
 2. Fill the frontmatter. List every file you will create or change in `locked_files`.
 3. Copy the issue's scope steps into the plan as checkboxes.
 4. Set `status: in_progress`. Run `make check-locks`. On a conflict: stop, comment on the issue, and tell the human.
+5. Run `make lock-acquire PLAN=PLAN-<id>-01`. It locks the paths in `origin`'s `refs/ai-locks/*`, where agents on other branches see them. On a conflict or an unreachable `origin`: stop and tell the human. Do not retry in a loop.
 
 ## 4. Test list
 Write a short list in the plan: one line per behavior or acceptance item → the test that will prove it (file + test name). Load `test-validation` for the rules. If an acceptance item is not testable by code (docs, config), name the command that proves it.
@@ -46,7 +47,7 @@ For each scope step:
 4. Tick the step in the plan. Commit with `git-workflow` → "Commit" (`<ID>: <step summary>`).
 
 Rules:
-- Edit only files in `locked_files`. To add a file: update the plan, rerun `make check-locks`.
+- Edit only files in `locked_files`. To add a file: update the plan, rerun `make check-locks` and `make lock-acquire PLAN=PLAN-<id>-01`.
 - Verify every library and signature in the code or manifest before you use it. Do not guess an API.
 - **Circuit breaker:** max 2 fix attempts for the same failure. After the 2nd failed attempt: `git stash`, set plan `status: failed`, write the hypothesis, both attempts and the exact error into the plan, comment on the issue, and stop.
 
@@ -64,7 +65,8 @@ Run every acceptance command from the issue. Then run `make verify`. Every item 
 3. Load `git-workflow` → "Sync with master", then "Push".
 4. Load `pr-lifecycle` and run it to the hand-off: PR body with proof, CI green, review comments answered.
 5. On a circuit-breaker stop (step 5 or 8.2), comment on the issue with the plan's failure note instead of opening a PR.
-6. Report the PR URL.
+6. Run `make lock-release PLAN=PLAN-<id>-01` after the PR is open, or after a circuit-breaker stop. If the plan changes a public contract (`index.ts`, `api.go`, `__init__.py`), release after the merge instead.
+7. Report the PR URL.
 
 ## Budget
 Max 1 issue per session. If the work is bigger than the issue says (> 2× the files in "Context to load", or a new domain), stop and ask the human to split it.
