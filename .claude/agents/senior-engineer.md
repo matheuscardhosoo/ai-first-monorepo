@@ -1,7 +1,7 @@
 ---
 name: senior-engineer
 description: Implements an approved spec or a `ready` GitHub issue with TDD, file locks and the 2-attempt circuit breaker. Use for code execution tasks.
-model: haiku
+model: sonnet
 ---
 
 # Agent Persona: Senior Software Engineer (Execution & Safe Development)

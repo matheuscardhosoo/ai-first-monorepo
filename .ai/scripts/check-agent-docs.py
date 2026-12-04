@@ -38,6 +38,15 @@ SKILLS_ALLOWED_FILES = {"CONVENTIONS.md", "GITHUB.md"}
 AGENTS_DIR = ".claude/agents"
 AGENT_FIELDS = ("name", "description", "model")
 MAX_DESCRIPTION_CHARS = 1024
+AGENT_MODEL_ALIASES = {"opus", "sonnet", "haiku", "inherit"}
+BLOCK_SCALARS = {">", "|", ">-", "|-", ">+", "|+"}
+
+
+def _unquote(value: str) -> str:
+    """Strip one matching pair of YAML quotes around a scalar."""
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        return value[1:-1]
+    return value
 
 
 def parse_frontmatter(text: str) -> Optional[Dict[str, str]]:
@@ -51,7 +60,7 @@ def parse_frontmatter(text: str) -> Optional[Dict[str, str]]:
             return fields
         if line and not line[0].isspace() and ":" in line:
             key, _, value = line.partition(":")
-            fields[key.strip()] = value.strip()
+            fields[key.strip()] = _unquote(value.strip())
     return None
 
 
@@ -118,7 +127,7 @@ class AgentDocsValidator(BaseAgenticValidator):
         if not os.path.isfile(path):
             self.add_violation(file=rel, message=f"{rel} does not exist.", fix=f"Create {rel}.")
             return None
-        with open(path, "r", encoding="utf-8") as f:
+        with open(path, "r", encoding="utf-8-sig") as f:
             fields = parse_frontmatter(f.read())
         if fields is None:
             self.add_violation(
@@ -147,7 +156,13 @@ class AgentDocsValidator(BaseAgenticValidator):
                         fix=f"Set 'name: {entry}'.",
                     )
                 description = fields.get("description", "")
-                if not description or len(description) > MAX_DESCRIPTION_CHARS:
+                if description in BLOCK_SCALARS:
+                    self.add_violation(
+                        file=rel,
+                        message=f"description uses a YAML block scalar ('{description}'); its length cannot be checked.",
+                        fix="Write the description on one line after 'description:'.",
+                    )
+                elif not description or len(description) > MAX_DESCRIPTION_CHARS:
                     self.add_violation(
                         file=rel,
                         message=f"description must be 1..{MAX_DESCRIPTION_CHARS} chars (is {len(description)}).",
@@ -186,6 +201,21 @@ class AgentDocsValidator(BaseAgenticValidator):
                     file=rel,
                     message=f"Frontmatter is missing: {', '.join(missing)}.",
                     fix="Add the missing fields (model pins the cost tier).",
+                )
+                continue
+            stem = entry[: -len(".md")]
+            if fields["name"] != stem:
+                self.add_violation(
+                    file=rel,
+                    message=f"Frontmatter name '{fields['name']}' must equal the file name '{stem}'.",
+                    fix=f"Set 'name: {stem}'.",
+                )
+            model = fields["model"]
+            if model not in AGENT_MODEL_ALIASES and not model.startswith("claude-"):
+                self.add_violation(
+                    file=rel,
+                    message=f"Unknown model '{model}'.",
+                    fix=f"Use one of {', '.join(sorted(AGENT_MODEL_ALIASES))} or a full claude-* model id.",
                 )
 
 
