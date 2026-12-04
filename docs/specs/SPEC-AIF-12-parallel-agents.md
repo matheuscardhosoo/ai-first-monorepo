@@ -2,11 +2,11 @@
 spec_id: "SPEC-AIF-12"
 epic_id: "AIF-12"
 title: "Parallel agents: git worktrees and a lock registry that works across branches"
-status: "tech_grilling" # draft | tech_grilling | tech_approved | implemented
+status: "tech_approved" # draft | tech_grilling | tech_approved | implemented
 target_paths: [".ai/scripts", "Makefile", "docs/plans", "AGENTS.md"]
 adrs: []
-tech_approved_by: "" # set by a human only
-tech_approved_at: "" # set by a human only
+tech_approved_by: "Matheus" # set by a human only
+tech_approved_at: "2026-12-04" # set by a human only
 ---
 
 # Spec: Parallel agents with worktrees and a cross-branch lock registry
@@ -80,8 +80,9 @@ Notes:
 | Same normalized path | conflict | `lock-acquire` and `check-locks` exit non-zero. |
 | A directory lock covers the other plan's path | conflict | Same as above. |
 | Different files in the same domain (`apps/<name>` or `packages/<name>`) | warning | Printed with both plans; exit code 0. The agent records the warning in its plan journal. |
+| One plan changes the domain's public contract (`index.ts`, `api.go`, `__init__.py`); the other plan changes any file in the same domain | conflict | Same as a file conflict (Q6, answer A). |
 
-The warning gives early notice of two plans that change one public contract through different files (the file-level con in the table above) without serializing a whole package. Promoting it to a conflict for public-contract files (`index.ts`, `api.go`, `__init__.py`) is open question Q6.
+The warning gives early notice of two plans that change one public contract through different files (the file-level con in the table above) without serializing a whole package. Public-contract files are the exception: a contract change ripples through the whole domain, so it conflicts with every other plan in that domain (Q6).
 
 **`shared-read` mode (open in the template, not enforced today):** drop it from enforcement. A reader needs no lock because the worktree is isolated and reads a fixed commit. Keep the word in the template as documentation only, and make `check-locks` warn when a plan uses it. Rationale: enforcing it needs a reader count and a writer-wait rule, which adds a second state machine for no observed collision.
 
@@ -150,20 +151,22 @@ Reason: today's agents run on several machines and in cloud sandboxes with separ
 | S1 | `AIF-?: Add a remote-ref lock registry and make check-locks read it` | (1) Two agents on two clones that lock the same path: the second `make lock-acquire` exits non-zero and names the holder. Proof: a test with two temp clones and a bare origin. (2) A test for two concurrent acquires of the same path: exactly one wins. (3) `check-locks` output keeps the existing violation format. (4) Paths are normalized as in section 3: a test locks `packages/x/a.py` and tries `./packages/x/a.py`, `packages/x//a.py`, `packages/y/../x/a.py` and `Packages/X/a.py`; each attempt is refused. (5) Re-running `lock-acquire` for the same plan with one extra path succeeds, keeps the old locks and prints only the new path. (6) `make verify` passes. |
 | S2 | `AIF-?: Add lease, heartbeat and make unlock` | (1) A lock past `lease_until` + grace can be stolen; a live lock cannot. Proof: tests with an injected clock. (2) `make unlock PLAN=<id>` without `--force` refuses a live lock. (3) `make locks` prints the table of section 4. |
 | S3 | `AIF-?: Add make agent-start and agent-finish (worktree per plan)` | (1) `agent-start ISSUE=<n>` creates the worktree, the plan and the locks, or none of them (test: inject a failure at each step). (2) `agent-finish` refuses a dirty tree. (3) `.ai/cache/` and `.codegraph/` are not shared between two worktrees (test). |
-| S4 | `AIF-?: Add directory locks, domain warnings and drop shared-read enforcement` | (1) A directory lock conflicts with a file lock below it. (2) `packages/auth/` does not conflict with `packages/auth-client/x.py` (test). (3) Two plans with different files in one domain: warning, exit 0. (4) `check-locks` warns on `mode: shared-read`. (5) Template text updated. |
+| S4 | `AIF-?: Add directory locks, domain warnings and drop shared-read enforcement` | (1) A directory lock conflicts with a file lock below it. (2) `packages/auth/` does not conflict with `packages/auth-client/x.py` (test). (3) Two plans with different files in one domain: warning, exit 0. (3b) A plan that locks `packages/x/__init__.py` conflicts with a plan that locks `packages/x/src/y.py`. (4) `check-locks` warns on `mode: shared-read`. (5) Template text updated. |
 | S5 | `AIF-?: Check locked paths at edit time, in pre-commit and in CI` | (1) `PreToolUse` hook: an `Edit` of a file locked by another plan exits 2 and names the holder; an edit of the agent's own locked file passes; an edit with no plan id only warns (tests feed hook JSON on stdin). (2) Staged path locked by another plan: the pre-commit hook prints a warning. (3) CI check on the PR diff fails on a conflict. (4) All three call one collision function; it is a `make verify` dependency and workflow YAML has no check logic. (5) The hook is registered in tracked `.claude/settings.json`. |
 | S6 | `AIF-?: Adopt existing in_progress plans into the registry` | (1) `make lock-adopt` registers each `in_progress` plan once and is idempotent. (2) `drift` report is empty after adoption. |
 
 Order: S1 -> S2 -> S3 -> S4 / S5 / S6 (S4-S6 are independent).
 
-## Open questions for the human architect
+## Answers from the human architect (2026-12-04)
 
-1. **Q1 - Push rights.** May the agent token push to `refs/ai-locks/*`? Options: (A) yes, as proposed (recommended); (B) use a dedicated lock repository; (C) use option (a) only and accept the single-machine limit.
-2. **Q2 - Lease length.** 4 hours default? Options: (A) 4 h with heartbeat (recommended); (B) 1 h; (C) no TTL and human unlock only.
-3. **Q3 - Release moment.** Release locks at PR open or at merge? Options: (A) PR open by default, merge for public contracts (recommended); (B) always at merge; (C) always at PR open.
-4. **Q4 - Per-worktree cache cost.** Rebuild `.codegraph/` per worktree, or seed it from the main checkout? Options: (A) rebuild (recommended, simple); (B) copy a seed.
-5. **Q5 - Offline policy.** Fail closed when `origin` is unreachable (recommended), or allow local-only locks without a human flag?
-6. **Q6 - Public-contract files.** Two plans that change different files in one domain get a warning (section 3). Should a plan that changes the domain's public contract (`index.ts`, `api.go`, `__init__.py`) conflict with every other plan in that domain? Options: (A) yes, block (recommended: contract changes ripple through the whole domain); (B) warning only, like other files.
+All six questions take the recommended option.
+
+1. **Q1 - Push rights:** (A) Agent tokens may push to `refs/ai-locks/*`.
+2. **Q2 - Lease length:** (A) 4 hours with heartbeat.
+3. **Q3 - Release moment:** (A) Release at PR open by default. Release at merge for plans that change a public contract.
+4. **Q4 - Per-worktree cache:** (A) Rebuild `.codegraph/` per worktree.
+5. **Q5 - Offline policy:** Fail closed. A local-only lock needs `AI_LOCKS_OFFLINE=1` set by a human.
+6. **Q6 - Public-contract files:** (A) A public-contract change conflicts with every other plan in that domain (section 3).
 
 ## Security
 
@@ -186,8 +189,9 @@ _Only a human moves `tech_grilling` to `tech_approved`._
 - [ ] Every goal is covered by a slice (S1-S6).
 - [ ] Every slice passes INVEST.
 - [ ] ADRs written for costly-to-reverse decisions.
-- [ ] Open questions Q1-Q6 answered.
+- [x] Open questions Q1-Q6 answered.
 
 ## Run journal
 - 2026-12-04T00:00Z · implement-issue · write spec · wrote the 7 sections, options table, failure table (9 rows), 6 follow-up slices, 5 open questions · next: human architect gate
 - 2026-12-04T12:00Z · human request · add Concord MCP prior art · Concord reviewed read-only and not adopted; added path normalization, segment-based directory matching, conflict levels, idempotent re-acquire, failure modes F10-F11, edit-time hook in S5, open question Q6 · next: human architect gate
+- 2026-12-04T13:40Z · human approval · record answers · the human architect accepted the recommended option for Q1-Q6 and approved the spec in chat; section 3 and S4 updated for Q6 · next: file issues S1-S6
