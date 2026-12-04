@@ -1,15 +1,23 @@
 #!/usr/bin/env python3
 """
-Remote-ref lock registry (SPEC-AIF-12, slice S1).
+Remote-ref lock registry (SPEC-AIF-12, slices S1 and S2).
 
 A lock is a ref `refs/ai-locks/<encoded-path>` on `origin`. The ref points to a
 commit with an empty tree; the commit message is the owner record as JSON.
 Creating a ref that already exists is refused by the server, so acquisition is
 atomic across branches, worktrees and machines.
 
-Stdlib only. Used by lock-acquire.py, lock-release.py and check-locks.py.
+Leases (slice S2): a lock ends at `lease_until`. `heartbeat` renews every lock of
+a plan; a lock past `lease_until` + GRACE can be stolen by another plan with a
+compare-and-swap on the old ref value. Time comes from the registry server's
+clock when it reports one (HTTP `Date` header), else the local clock (F8).
+Tests inject time with `clock=`.
+
+Stdlib only. Used by lock-acquire.py, lock-release.py, check-locks.py, locks.py
+and unlock.py. `python3 lock_registry.py heartbeat [--soft] <PLAN-ID>` renews.
 """
 
+import email.utils
 import hashlib
 import importlib.util
 import json
@@ -21,10 +29,14 @@ import subprocess
 import sys
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Optional, Sequence
+
+Clock = Callable[[], datetime]
 
 REF_PREFIX = "refs/ai-locks/"
 LEASE = timedelta(hours=4)
+GRACE = timedelta(minutes=10)
+EXPIRING = timedelta(minutes=30)
 NETWORK_TIMEOUT_S = 10
 MAX_NAME_LEN = 200
 LONG_NAME_HEAD = 80
@@ -38,6 +50,10 @@ _GIT_IDENTITY = {
 }
 _SAFE = re.compile(r"[A-Za-z0-9._-]")
 _DRIVE = re.compile(r"^[A-Za-z]:")
+
+
+class NoLocksHeld(LookupError):
+    """The plan holds no lock in the registry."""
 
 
 class LockPathError(ValueError):
@@ -74,6 +90,8 @@ class LockRecord:
     branch: str = ""
     acquired_at: str = ""
     lease_until: str = ""
+    renewed_at: str = ""
+    previous_owner: str = ""
 
     def to_message(self) -> str:
         return json.dumps(asdict(self), sort_keys=True)
@@ -114,6 +132,7 @@ class RegistryEntry:
 class AcquireResult:
     added: List[str] = field(default_factory=list)
     renewed: List[str] = field(default_factory=list)
+    stolen: List[str] = field(default_factory=list)
 
 
 class LockConflict(Exception):
@@ -188,9 +207,12 @@ def _git(
     stdin: Optional[str] = None,
     network: bool = False,
     identity: bool = False,
+    extra_env: Optional[Dict[str, str]] = None,
 ) -> "subprocess.CompletedProcess[str]":
     env = dict(os.environ)
     env["GIT_TERMINAL_PROMPT"] = "0"
+    if extra_env:
+        env.update(extra_env)
     if identity:
         env.update(_GIT_IDENTITY)
     try:
@@ -215,10 +237,105 @@ def has_remote(repo: str, remote: str = "origin") -> bool:
         return False
 
 
-def _now(now: Optional[str]) -> datetime:
-    if now is None:
-        return datetime.now(timezone.utc).replace(microsecond=0)
-    return datetime.strptime(now, TIME_FORMAT).replace(tzinfo=timezone.utc)
+def utcnow() -> datetime:
+    """The local clock in UTC, to the second."""
+    return datetime.now(timezone.utc).replace(microsecond=0)
+
+
+def parse_time(text: str) -> Optional[datetime]:
+    """Parse a record time (YYYY-MM-DDTHH:MM:SSZ). None when empty or unreadable."""
+    try:
+        return datetime.strptime(text, TIME_FORMAT).replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError):
+        return None
+
+
+def format_time(moment: datetime) -> str:
+    return moment.astimezone(timezone.utc).strftime(TIME_FORMAT)
+
+
+@dataclass
+class RegistryClock:
+    """The registry's time. `source` is 'server' (HTTP Date header) or 'local'."""
+
+    now: datetime
+    source: str
+    skew: timedelta = timedelta(0)
+
+    def skew_warning(self) -> bool:
+        """True when the local clock differs from the server's by more than GRACE (F8)."""
+        return abs(self.skew) > GRACE
+
+
+_DATE_HEADER = re.compile(r"Recv header:\s*date:\s*(.+?)\s*$", re.IGNORECASE | re.MULTILINE)
+
+
+def parse_server_date(trace: str) -> Optional[datetime]:
+    """Return the last HTTP `Date` response header found in a GIT_TRACE_CURL trace."""
+    found = _DATE_HEADER.findall(trace)
+    if not found:
+        return None
+    try:
+        moment = email.utils.parsedate_to_datetime(found[-1])
+    except (TypeError, ValueError):
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc).replace(microsecond=0)
+
+
+def registry_now(repo: str, remote: str = "origin", *, local: Clock = utcnow) -> RegistryClock:
+    """Read the registry server's time (F8). Never raises: falls back to the local clock.
+
+    Git reports no push time, so this reads the `Date` header of an HTTP(S) remote
+    from a GIT_TRACE_CURL trace of one `ls-remote`. SSH and file remotes have no
+    such header: the local clock is used, which is exact on one host (option (a)).
+    The trace is parsed here and never printed.
+    """
+    local_now = local()
+    try:
+        probe = _git(
+            repo,
+            ["ls-remote", remote, f"{REF_PREFIX}*"],
+            network=True,
+            extra_env={"GIT_TRACE_CURL": "1", "GIT_TRACE_CURL_NO_DATA": "1"},
+        )
+    except (RegistryError, OSError):
+        return RegistryClock(now=local_now, source="local")
+    server = parse_server_date(probe.stderr or "")
+    if server is None:
+        return RegistryClock(now=local_now, source="local")
+    return RegistryClock(now=server, source="server", skew=server - local_now)
+
+
+def _resolve_now(repo: str, remote: str, now: Optional[str], clock: Optional[Clock]) -> datetime:
+    """Time for one operation: explicit `now`, else the injected clock, else the registry's time."""
+    if now is not None:
+        parsed = parse_time(now)
+        if parsed is None:
+            raise ValueError(f"bad time {now!r}: expected YYYY-MM-DDTHH:MM:SSZ")
+        return parsed
+    if clock is not None:
+        return clock().astimezone(timezone.utc).replace(microsecond=0)
+    return registry_now(repo, remote).now
+
+
+def stealable(record: LockRecord, now: datetime) -> bool:
+    """True when the lease ended more than GRACE ago. An unreadable lease is never stealable."""
+    lease_until = parse_time(record.lease_until)
+    return bool(record.plan) and lease_until is not None and now > lease_until + GRACE
+
+
+def lock_state(record: LockRecord, now: datetime, *, plan_known: bool) -> str:
+    """State for `make locks`: orphan | expired | expiring | live."""
+    if not plan_known:
+        return "orphan"
+    lease_until = parse_time(record.lease_until)
+    if lease_until is None or now > lease_until:
+        return "expired"
+    if lease_until - now <= EXPIRING:
+        return "expiring"
+    return "live"
 
 
 def _short_host() -> str:
@@ -325,13 +442,16 @@ def acquire(
     agent: str = "",
     branch: str = "",
     now: Optional[str] = None,
+    clock: Optional[Clock] = None,
     remote: str = "origin",
 ) -> AcquireResult:
     """Lock every path for `plan`, or none of them.
 
-    New refs are created and this plan's existing refs are renewed in one atomic
-    push, in sorted key order. Any path held by another plan raises LockConflict
-    and nothing changes. The lease ends 4 hours after `now`.
+    New refs are created, this plan's existing refs are renewed, and refs of
+    other plans whose lease ended more than GRACE ago are stolen, all in one
+    atomic compare-and-swap push in sorted key order. A stolen record names its
+    previous owner. Any live path of another plan raises LockConflict and
+    nothing changes. The lease ends 4 hours after the registry's time.
     """
     by_key: Dict[str, str] = {}
     for path in paths:
@@ -339,9 +459,9 @@ def acquire(
     if not by_key:
         return AcquireResult()
 
-    start = _now(now)
-    acquired_at = start.strftime(TIME_FORMAT)
-    lease_until = (start + LEASE).strftime(TIME_FORMAT)
+    start = _resolve_now(repo, remote, now, clock)
+    acquired_at = format_time(start)
+    lease_until = format_time(start + LEASE)
     registry = read_registry(repo, remote)
 
     result = AcquireResult()
@@ -349,14 +469,19 @@ def acquire(
     for key in sorted(by_key):
         ref = ref_for_key(key)
         held = registry.get(ref)
-        if held is not None and held.record.plan != plan:
+        stolen = held is not None and held.record.plan != plan
+        if stolen and held is not None and not stealable(held.record, start):
             raise LockConflict(by_key[key], held.record)
         record = LockRecord(
             path=by_key[key], key=key, plan=plan, agent=agent, host=_short_host(),
             branch=branch, acquired_at=acquired_at, lease_until=lease_until,
+            previous_owner=held.record.describe() if stolen and held is not None else "",
         )
         updates.append((ref, _record_commit(repo, record), held.sha if held else ""))
-        (result.renewed if held else result.added).append(by_key[key])
+        if stolen:
+            result.stolen.append(by_key[key])
+        else:
+            (result.renewed if held else result.added).append(by_key[key])
 
     try:
         pushed = _atomic_push(repo, remote, updates)
@@ -378,22 +503,62 @@ def acquire(
     raise error
 
 
-def release(repo: str, plan: str, *, remote: str = "origin") -> List[str]:
-    """Delete every lock ref of `plan` in one atomic push. Returns the released paths."""
-    owned = [entry for entry in read_registry(repo, remote).values() if entry.record.plan == plan]
+def owned_entries(registry: Dict[str, RegistryEntry], plan: str) -> List[RegistryEntry]:
+    """The plan's registry entries, sorted by path."""
+    return sorted((e for e in registry.values() if e.record.plan == plan), key=lambda e: e.record.path)
+
+
+def heartbeat(
+    repo: str, plan: str, *, now: Optional[str] = None, clock: Optional[Clock] = None, remote: str = "origin"
+) -> List[str]:
+    """Renew every lock of `plan` to the registry's time + LEASE. Returns the renewed paths.
+
+    One atomic push with a compare-and-swap on each ref's current value: if any
+    lock changed since the read (stolen or released), nothing is renewed and
+    PushRejected is raised. Raises NoLocksHeld when the plan holds no lock.
+    """
+    start = _resolve_now(repo, remote, now, clock)
+    owned = owned_entries(read_registry(repo, remote), plan)
     if not owned:
-        return []
-    updates = [(entry.ref, "", entry.sha) for entry in owned]
-    released = sorted(entry.record.path for entry in owned)
+        raise NoLocksHeld(f"{plan} holds no lock in the registry")
+    updates = []
+    for entry in owned:
+        record = LockRecord(**asdict(entry.record))
+        record.renewed_at = format_time(start)
+        record.lease_until = format_time(start + LEASE)
+        updates.append((entry.ref, _record_commit(repo, record), entry.sha))
+    renewed = [entry.record.path for entry in owned]
     try:
         pushed = _atomic_push(repo, remote, updates)
     except RegistryTimeout:
-        if _after_timeout(repo, remote, updates, "release"):
+        if _after_timeout(repo, remote, updates, "heartbeat"):
+            return renewed
+        raise RegistryUnavailable(f"the heartbeat push to '{remote}' timed out and was not applied") from None
+    if pushed.returncode != 0:
+        raise _push_error(remote, pushed)
+    return renewed
+
+
+def delete_entries(repo: str, entries: Sequence[RegistryEntry], *, remote: str = "origin", verb: str = "release") -> List[str]:
+    """Delete exactly these refs, each with a compare-and-swap on the value read. Returns the paths."""
+    if not entries:
+        return []
+    updates = [(entry.ref, "", entry.sha) for entry in entries]
+    released = sorted(entry.record.path for entry in entries)
+    try:
+        pushed = _atomic_push(repo, remote, updates)
+    except RegistryTimeout:
+        if _after_timeout(repo, remote, updates, verb):
             return released
-        raise RegistryUnavailable(f"the release push to '{remote}' timed out and was not applied") from None
+        raise RegistryUnavailable(f"the {verb} push to '{remote}' timed out and was not applied") from None
     if pushed.returncode != 0:
         raise _push_error(remote, pushed)
     return released
+
+
+def release(repo: str, plan: str, *, remote: str = "origin") -> List[str]:
+    """Delete every lock ref of `plan` in one atomic push. Returns the released paths."""
+    return delete_entries(repo, owned_entries(read_registry(repo, remote), plan), remote=remote)
 
 
 # --- command line (lock-acquire.py / lock-release.py) -------------------------
@@ -463,6 +628,8 @@ def cli(action: str, argv: Optional[List[str]] = None) -> int:
     except LockConflict as conflict:
         print(f"{name}: {conflict}", file=sys.stderr)
         print(f"{name}: stop and report the holder; do not edit this path.", file=sys.stderr)
+        if conflict.holder.plan:
+            print(f"{name}: only a human may clear it: make unlock PLAN={conflict.holder.plan}", file=sys.stderr)
         return 1
     except RegistryTimeout as exc:
         print(f"{name}: {exc}", file=sys.stderr)
@@ -484,6 +651,59 @@ def cli(action: str, argv: Optional[List[str]] = None) -> int:
 
     for path in result.added:
         print(f"added: {path}")
-    print(f"{name}: {plan} holds {len(result.added) + len(result.renewed)} lock(s) "
-          f"({len(result.added)} added, {len(result.renewed)} renewed)")
+    for path in result.stolen:
+        print(f"stolen: {path} (lease expired; write the previous owner into your plan's run journal)")
+    total = len(result.added) + len(result.renewed) + len(result.stolen)
+    print(f"{name}: {plan} holds {total} lock(s) "
+          f"({len(result.added)} added, {len(result.renewed)} renewed, {len(result.stolen)} stolen)")
     return 0
+
+
+def heartbeat_cli(argv: Optional[List[str]] = None) -> int:
+    """`heartbeat [--soft] <PLAN-ID>`: renew every lock of the plan.
+
+    Exit codes as `cli`, plus 1 when the plan holds no lock. With --soft (used
+    by lint, test and verify when AI_PLAN_ID is set) every failure is a warning
+    and the exit code is 0: a heartbeat never fails a gate.
+    """
+    args = list(sys.argv[1:] if argv is None else argv)
+    soft = "--soft" in args
+    args = [arg for arg in args if arg != "--soft"]
+    name = "agent-heartbeat"
+    if len(args) != 1 or not args[0].strip():
+        print(f"usage: make {name} PLAN=<PLAN-ID>", file=sys.stderr)
+        return 2
+    plan = os.path.splitext(os.path.basename(args[0].strip()))[0]
+    top = _git(os.getcwd(), ["rev-parse", "--show-toplevel"])
+    code, message = 0, ""
+    if top.returncode != 0:
+        code, message = 2, "not inside a git repository"
+    else:
+        try:
+            for path in heartbeat(top.stdout.strip(), plan):
+                print(f"renewed: {path}")
+            print(f"{name}: {plan} lease renewed for {int(LEASE.total_seconds() // 3600)} h")
+        except NoLocksHeld as exc:
+            code, message = 1, f"{exc}; run make lock-acquire PLAN={plan}"
+        except RegistryTimeout as exc:
+            code, message = 3, str(exc)
+        except RegistryUnavailable as exc:
+            code, message = 3, f"{exc}. No lease was renewed."
+        except PushRejected as exc:
+            code, message = 4, f"{exc}. A lock may have been stolen or released: run make locks."
+        except LocalGitError as exc:
+            code, message = 2, str(exc)
+    if code == 0:
+        return 0
+    if soft:
+        print(f"{name}: warning: {message}", file=sys.stderr)
+        return 0
+    print(f"{name}: {message}", file=sys.stderr)
+    return code
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] != "heartbeat":
+        print("usage: lock_registry.py heartbeat [--soft] <PLAN-ID>", file=sys.stderr)
+        sys.exit(2)
+    sys.exit(heartbeat_cli(sys.argv[2:]))

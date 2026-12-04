@@ -29,6 +29,26 @@ lock-release: ## Release every registry lock of a plan (usage: make lock-release
 	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-release PLAN=PLAN-AIF-21-01"; exit 2; fi
 	@python3 .ai/scripts/lock-release.py "$(PLAN)"
 
+.PHONY: agent-heartbeat
+agent-heartbeat: ## Renew every registry lock of a plan for 4 h (usage: make agent-heartbeat PLAN=PLAN-AIF-22-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-heartbeat PLAN=PLAN-AIF-22-01"; exit 2; fi
+	@python3 .ai/scripts/lock_registry.py heartbeat "$(PLAN)"
+
+# Runs once per make invocation before lint, test and verify. Only when AI_PLAN_ID is set;
+# --soft turns every heartbeat failure into a warning, so it never fails a gate.
+.PHONY: agent-heartbeat-auto
+agent-heartbeat-auto:
+	@if [ -n "$$AI_PLAN_ID" ]; then python3 .ai/scripts/lock_registry.py heartbeat --soft "$$AI_PLAN_ID"; fi
+
+.PHONY: locks
+locks: ## Show origin's lock registry: path, plan, agent, host, age, time left, state (read-only)
+	@python3 .ai/scripts/locks.py
+
+.PHONY: unlock
+unlock: ## Human only: clear a plan's registry locks; a live lease needs FORCE=1 (usage: make unlock PLAN=<id> [FORCE=1])
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make unlock PLAN=PLAN-AIF-22-01"; exit 2; fi
+	@python3 .ai/scripts/unlock.py "$(PLAN)" $(if $(filter 1,$(FORCE)),--force,)
+
 .PHONY: check-boundaries
 check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
 	@python3 .ai/scripts/check-boundaries.py
@@ -77,7 +97,7 @@ check-mcp-configs: ## Check generated MCP configs match .ai/mcp/servers.json
 	@python3 .ai/scripts/sync-mcp-configs.py --check
 
 .PHONY: lint
-lint: ## Run linting across all domains (polyglot dispatch)
+lint: agent-heartbeat-auto ## Run linting across all domains (polyglot dispatch)
 	@.ai/scripts/run-domains.sh lint
 
 .PHONY: type-check
@@ -85,7 +105,7 @@ type-check: ## Run type checking across all domains
 	@.ai/scripts/run-domains.sh type-check
 
 .PHONY: test
-test: ## Run test suites across all domains
+test: agent-heartbeat-auto ## Run test suites across all domains
 	@.ai/scripts/run-domains.sh test
 
 .PHONY: test-domain
@@ -98,7 +118,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-boundaries check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
