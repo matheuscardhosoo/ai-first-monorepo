@@ -46,7 +46,7 @@ We adopt **Option D (Two-Tier Hybrid Architecture)**. The subsystem is implement
    - CLI: `make search-context INTENT="<task>"` or `python3 .ai/scripts/context-router.py search "<task>"`
    - MCP Server: Registered in `.ai/mcp/servers.json` (`context-router`) for direct agent tool calling.
 5. **Generic Specification Consolidation:**
-   Legacy tool-specific files (`CLAUDE.md`) are merged into the generic root `AGENTS.md` and symlinked, ensuring a single canonical source of truth.
+   Legacy tool-specific files (`CLAUDE.md`) are merged into the generic root `AGENTS.md` and imported via thin wrapper files (`@AGENTS.md`), enforced by `make check-agent-docs`, ensuring a single canonical source of truth.
 
 ## Consequences
 

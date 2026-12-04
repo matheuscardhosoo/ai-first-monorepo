@@ -1,0 +1,5 @@
+---
+description: Project rules — canonical source is AGENTS.md
+alwaysApply: true
+---
+Read and follow `AGENTS.md` at the repo root before any change. Domain rules: the `AGENTS.md` inside the domain folder you are editing.
