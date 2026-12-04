@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-05-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/5"
 epic_id: "AIF-05"
 spec_id: "AIF-05"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-sonnet-5-5"
 created_at: "2026-12-04T10:00:00Z"
 locked_files:
@@ -104,3 +104,4 @@ make clean
 - 2026-12-04T10:00Z · implement-issue · plan · reconciled scope against base aif-06 · next: failing tests
 - 2026-12-04T10:40Z · implement-issue · done · checker + 7 subagents moved; all gates except pre-existing ruff lint pass · next: PR
 - 2026-12-04T13:10Z · implement-issue · review · PR 29 review: quoted/block-scalar/BOM frontmatter, agent model and name checks, implementation subagents to sonnet · next: failing tests
+- 2026-12-04T13:25Z · implement-issue · done · review fixes green (30 tests); senior-engineer and qa-engineer on sonnet · next: push

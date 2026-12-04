@@ -6,8 +6,8 @@ The subagent definitions moved to `.claude/agents/<name>.md`. Claude Code loads 
 | :--- | :--- | :--- |
 | `product-manager` | `discovery` | opus |
 | `staff-architect` | `tech-design` | opus |
-| `senior-engineer` | `implement-issue` | haiku |
-| `qa-engineer` | `test-validation` | haiku |
+| `senior-engineer` | `implement-issue` | sonnet |
+| `qa-engineer` | `test-validation` | sonnet |
 | `gatekeeper` | `review-pr` | opus |
 | `sre-healer` | `debug-rca` | sonnet |
 | `evaluator` | `tech-debt-audit` | haiku |
