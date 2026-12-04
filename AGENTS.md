@@ -22,16 +22,16 @@ make search-context INTENT="query"     # find the right domain rules
 4. Write code, comments, docs and commit messages in English.
 5. Use strict typing at domain boundaries. No `any`, no untyped dicts.
 6. Write no code without a `product_approved` Epic and a `tech_approved` Spec, or a GitHub issue labelled `ready`.
-7. Before editing `apps/` or `packages/`: write `docs/plans/PLAN-*.md` with `locked_files`, then run `make check-locks`. On a collision, halt and ask a human.
+7. Before editing `apps/` or `packages/`: write `docs/plans/PLAN-*.md` with `locked_files`, then run `make check-locks`. On a collision, halt and ask a human. Set the plan to `completed` or `failed` when done.
 8. Fix a bug test-first: write the failing reproduction test before the fix.
 9. Make max 2 fix attempts on a failing test. Then stop, roll back, and ask a human.
 10. Bound output: `cmd 2>&1 | tail -n 50`. Read line ranges for files over 300 lines.
 11. Trace every change to an approved Epic/Spec or `ready` issue.
 
 ## Where to look
-- Domain rules: `<domain>/AGENTS.md`. Find the domain with `make search-context INTENT="..."` or `MAP.md`.
-- Dual-grilling SDLC state machine (Moment 1 PO gate, Moment 2 architect gate), skills table and multi-agent file lock engine: `docs/sdlc.md`.
-- Skills and conventions: `.ai/skills/` (`CONVENTIONS.md` first). Cost rules: `.ai/cost-optimization.md`.
+- Domain rules: `<domain>/AGENTS.md`. Do not crawl the repo. Find the domain with `make search-context INTENT="..."` or `MAP.md`.
+- SDLC flow, skills table and lock procedure: `docs/sdlc.md`.
+- Skills and conventions: `.ai/skills/` (`CONVENTIONS.md` first; `GITHUB.md` before any `gh` command or push). Cost rules: `.ai/cost-optimization.md`.
 
 ## Model tiers
-Frontier tier for skills 01/02/05. Small/fast tier for 03/04/07. See `.ai/cost-optimization.md`.
+Frontier tier for skills 01/02/05. Mid tier for 03/04. Small tier for 07 and background subagents. See `.ai/cost-optimization.md`.
