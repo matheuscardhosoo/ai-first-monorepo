@@ -3,7 +3,10 @@
 Each test uses a bare repository as `origin` and temporary clones (stdlib unittest only).
 """
 
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import subprocess
 import sys
@@ -760,6 +763,124 @@ class ConflictsForTest(OriginTestCase):
         _git(self.b, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
         with self.assertRaises(lock_registry.RegistryUnavailable):
             self.conflicts(["packages/x/a.py"], "PLAN-B")
+
+
+
+ADOPT = os.path.join(SCRIPTS, "lock-adopt.py")
+CHECK_LOCKS = os.path.join(SCRIPTS, "check-locks.py")
+
+
+def _load_script(name, path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def _commit_all(cwd, message):
+    _git(cwd, "add", "-A")
+    _git(cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "-m", message)
+
+
+class LockAdoptTest(OriginTestCase):
+    """make lock-adopt: in_progress plans on origin's branches get registry locks once (SPEC-AIF-12 S6)."""
+
+    def setUp(self):
+        super().setUp()
+        self.adopt_module = _load_script("lock_adopt", ADOPT)
+        self.write(self.a, "README.md", "root\n")
+        self.write(self.a, "docs/plans/PLAN-DONE-01.md", _plan_text("PLAN-DONE-01", ["packages/z/c.py"])
+                   .replace('status: "in_progress"', 'status: "completed"'))
+        _commit_all(self.a, "base")
+        _git(self.a, "push", "-q", "origin", "HEAD:refs/heads/master")
+        self.push_plan("feat-one", "PLAN-ONE-01", ["packages/x/a.py", "packages/x/b.py"])
+        self.push_plan("feat-two", "PLAN-TWO-01", ["packages/y/"])
+
+    def write(self, repo, rel, text):
+        path = os.path.join(repo, rel)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def push_plan(self, branch, plan, paths):
+        _git(self.a, "checkout", "-q", "-B", branch, "master")
+        self.write(self.a, f"docs/plans/{plan}.md", _plan_text(plan, paths))
+        _commit_all(self.a, plan)
+        _git(self.a, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
+        _git(self.a, "checkout", "-q", "master")
+
+    def adopt(self, **kwargs):
+        return self.adopt_module.adopt(self.b, **kwargs)
+
+    def test_adopts_plans_on_two_branches_once(self):
+        first = self.adopt()
+        self.assertEqual(sorted(first.adopted), ["PLAN-ONE-01", "PLAN-TWO-01"])
+        self.assertEqual(sorted(first.adopted["PLAN-ONE-01"]), ["packages/x/a.py", "packages/x/b.py"])
+        self.assertEqual(len(self.remote_refs()), 3)
+        self.assertEqual(self.plans_holding(), ["PLAN-ONE-01", "PLAN-TWO-01"])
+        refs_before = subprocess.run(["git", "for-each-ref", "refs/ai-locks/"], cwd=self.origin,
+                                     check=True, capture_output=True, text=True).stdout
+        second = self.adopt()
+        self.assertEqual(second.adopted, {})
+        self.assertEqual(sorted(second.held), ["PLAN-ONE-01", "PLAN-TWO-01"])
+        refs_after = subprocess.run(["git", "for-each-ref", "refs/ai-locks/"], cwd=self.origin,
+                                    check=True, capture_output=True, text=True).stdout
+        self.assertEqual(refs_before, refs_after)  # skipped, not renewed
+
+    def test_records_name_the_plan_branch(self):
+        self.adopt()
+        registry = lock_registry.read_registry(self.b)
+        branches = {entry.record.plan: entry.record.branch for entry in registry.values()}
+        self.assertEqual(branches, {"PLAN-ONE-01": "feat-one", "PLAN-TWO-01": "feat-two"})
+
+    def test_ignores_plans_not_in_progress(self):
+        self.adopt()
+        self.assertNotIn("PLAN-DONE-01", self.plans_holding())
+
+    def test_no_drift_after_adoption(self):
+        check_locks = _load_script("check_locks_for_adopt", CHECK_LOCKS)
+        _git(self.b, "fetch", "-q", "origin")
+        _git(self.b, "checkout", "-q", "-B", "feat-one", "origin/feat-one")
+
+        def drift():
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                code = check_locks.LockValidator.main(["--root", self.b])
+            self.assertEqual(code, 0)
+            return [w for w in json.loads(out.getvalue())["metadata"]["warnings"] if "drift" in w]
+
+        self.assertEqual(len(drift()), 1)
+        self.adopt()
+        self.assertEqual(drift(), [])
+
+    def test_reports_conflict_and_does_not_steal(self):
+        old = "2026-01-01T00:00:00Z"  # long expired: acquire would steal it, adopt must not
+        lock_registry.acquire(self.a, "PLAN-OTHER-01", ["packages/x/a.py"], now=old)
+        report = self.adopt()
+        self.assertEqual(len(report.conflicts), 1)
+        self.assertIn("packages/x/a.py", report.conflicts[0])
+        self.assertIn("PLAN-OTHER-01", report.conflicts[0])
+        self.assertEqual(report.adopted["PLAN-ONE-01"], ["packages/x/b.py"])
+        registry = lock_registry.read_registry(self.b)
+        held = registry[lock_registry.ref_for_key("packages/x/a.py")].record
+        self.assertEqual(held.plan, "PLAN-OTHER-01")
+
+    def test_dry_run_pushes_nothing(self):
+        report = self.adopt(dry_run=True)
+        self.assertEqual(sorted(report.adopted), ["PLAN-ONE-01", "PLAN-TWO-01"])
+        self.assertEqual(self.remote_refs(), [])
+
+    def test_cli_exit_codes(self):
+        ok = subprocess.run([sys.executable, ADOPT], cwd=self.b, capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("adopted: PLAN-ONE-01 packages/x/a.py", ok.stdout)
+        again = subprocess.run([sys.executable, ADOPT], cwd=self.b, capture_output=True, text=True)
+        self.assertEqual(again.returncode, 0, again.stderr)
+        self.assertIn("0 path(s) adopted", again.stdout)
+        _git(self.b, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        down = subprocess.run([sys.executable, ADOPT], cwd=self.b, capture_output=True, text=True)
+        self.assertEqual(down.returncode, 3)
 
 
 if __name__ == "__main__":
