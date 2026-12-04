@@ -1,0 +1,1 @@
+{"gate": "green", "fix_attempts": 1, "round": 3, "max_rounds": 3, "score": {"mrs": 92, "risk_band": "low", "threshold": 80, "review_coverage": 1.0, "verdict": "FIX", "reasons": ["open major pkg/a.py:wrong-result:1a2b3c"]}, "open_findings": ["pkg/a.py:wrong-result:1a2b3c"]}
