@@ -193,29 +193,57 @@ class RegistryCheckTest(unittest.TestCase):
         self.assertEqual(len(err.splitlines()), 1)
         self.assertIn("warning", err)
 
-    def test_unreachable_origin_fails_closed(self):
+    def test_unreachable_origin_warns_and_passes(self):
+        """Review finding 1: offline commits must not be blocked; only lock-acquire fails closed."""
         _git(self.root, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["violations"], [])
+        self.assertEqual(payload["metadata"]["registry"], "unavailable")
+        self.assertEqual(len(payload["metadata"]["warnings"]), 1)
+        self.assertEqual(len(err.splitlines()), 1)
+
+    def push_raw_lock(self, ref, message):
+        tree = subprocess.run(
+            ["git", "hash-object", "-t", "tree", "-w", "--stdin"], cwd=self.other, input="",
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        env = dict(os.environ, GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@invalid",
+                   GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@invalid")
+        sha = subprocess.run(
+            ["git", "commit-tree", tree, "-m", message], cwd=self.other, env=env,
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        _git(self.other, "push", "-q", "origin", f"{sha}:{ref}")
+
+    def test_registry_lookup_uses_the_ref_name(self):
+        """Review finding 5: a record whose 'key' disagrees with its ref still blocks that ref's path."""
+        record = {"path": "packages/x/a.py", "key": "something/else", "plan": "PLAN-OTHER-01"}
+        self.push_raw_lock("refs/ai-locks/packages__x__a.py", json.dumps(record))
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
         code, payload, _ = self.run_check()
         self.assertEqual(code, 1)
-        self.assertIn("AI_LOCKS_OFFLINE", payload["violations"][0]["fix"])
+        self.assertIn("PLAN-OTHER-01", payload["violations"][0]["message"])
 
-    def test_offline_flag_downgrades_to_warning(self):
-        _git(self.root, "remote", "set-url", "origin", os.path.join(self.tmp, "missing.git"))
-        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
-        self.assertEqual(code, 0)
-        self.assertEqual(payload["metadata"]["registry"], "offline")
-        self.assertEqual(len(payload["metadata"]["warnings"]), 1)
+    def test_malformed_registry_record_is_violation(self):
+        """Review finding 5: a lock commit without a JSON owner record is a violation that names the ref."""
+        self.push_raw_lock("refs/ai-locks/packages__y__b.py", "not json")
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual(payload["violations"][0]["file"], "refs/ai-locks/packages__y__b.py")
+        self.assertEqual(payload["violations"][0]["rule"], "Lock registry records must be valid")
 
     def test_local_plans_collide_on_normalized_path(self):
         self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("./Makefile")))
         self.write("PLAN-B-01.md", _plan("in_progress", _dict_item("makefile")))
-        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
+        code, payload, _ = self.run_check()
         self.assertEqual(code, 1)
         self.assertEqual(len(payload["violations"]), 1)
 
     def test_invalid_path_in_active_plan_is_violation(self):
         self.write("PLAN-A-01.md", _plan("in_progress", _dict_item("../outside.py")))
-        code, payload, _ = self.run_check(env={"AI_LOCKS_OFFLINE": "1"})
+        code, payload, _ = self.run_check()
         self.assertEqual(code, 1)
         self.assertEqual(payload["violations"][0]["rule"], "Lock paths must stay inside the repository")
 

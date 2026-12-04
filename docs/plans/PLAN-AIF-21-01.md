@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-21-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/36"
 epic_id: "AIF-12"
 spec_id: "SPEC-AIF-12"
-status: "completed" # pending | in_progress | completed | failed | rolled_back
+status: "in_progress" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-implement-issue"
 created_at: "2026-12-04T14:00:00Z"
 locked_files:
