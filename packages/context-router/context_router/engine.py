@@ -22,11 +22,28 @@ from .embeddings import (
 from .indexer import (
     RepositoryContextScanner,
     parse_agents_file,
+    parse_frontmatter,
     scan_session_artifacts,
     IGNORE_DIRS,
 )
 
 DEFAULT_DB_REL_PATH = os.path.join(".ai", "cache", "context_index.db")
+
+
+MAX_CONTEXT_CHARS = 6000
+PLANNED_NOTE = "NOTE: this domain is planned; no implementation exists yet."
+
+
+def _truncate_context(text: str, primary_domain: str) -> str:
+    """Cap synthesized context at MAX_CONTEXT_CHARS; a cut ends with a hint to narrow the search."""
+    if len(text) <= MAX_CONTEXT_CHARS:
+        return text
+    marker = f"\n[truncated — narrow with domain={primary_domain}]"
+    head = text[: MAX_CONTEXT_CHARS - len(marker)]
+    cut = head.rfind("\n")
+    if cut > 0:
+        head = head[:cut]
+    return head + marker
 
 
 class ContextSearchEngine:
@@ -99,6 +116,12 @@ class ContextSearchEngine:
                 """
             )
             conn.commit()
+
+    def list_domains(self) -> List[str]:
+        """Return the sorted indexed domain names, root excluded."""
+        with self._get_connection() as conn:
+            rows = conn.execute("SELECT domain FROM domains WHERE domain != 'root' ORDER BY domain;").fetchall()
+        return [row["domain"] for row in rows]
 
     def is_indexed(self) -> bool:
         """Check if index contains indexed chunks."""
@@ -417,6 +440,25 @@ class ContextSearchEngine:
             "invariants": invariants,
         }
 
+    def _planned_domains(self, domains: List[str]) -> Set[str]:
+        """Return the domains whose AGENTS.md frontmatter declares `status: planned`."""
+        planned: Set[str] = set()
+        if not domains:
+            return planned
+        with self._get_connection() as conn:
+            for dom in domains:
+                row = conn.execute("SELECT file_path FROM domains WHERE domain = ?;", (dom,)).fetchone()
+                if not row:
+                    continue
+                path = os.path.join(self.repo_root, row["file_path"])
+                if not os.path.exists(path):
+                    continue
+                with open(path, "r", encoding="utf-8") as f:
+                    frontmatter, _ = parse_frontmatter(f.read())
+                if str(frontmatter.get("status", "")).strip() == "planned":
+                    planned.add(dom)
+        return planned
+
     def _get_domain_dependencies(self, domains: List[str]) -> List[Dict[str, Any]]:
         """
         Resolve cross-domain dependencies for retrieved domains, returning their summaries
@@ -485,11 +527,14 @@ class ContextSearchEngine:
         domain_filter: Optional[str] = None,
         include_session: bool = True,
         session_dir: Optional[str] = None,
+        include_root_governance: bool = False,
     ) -> Dict[str, Any]:
         """
         Execute hybrid search: FTS5 BM25 + dense vector cosine similarity + domain boost.
-        Unconditionally pins Root Governance to the top, automatically resolves cross-domain
-        dependencies, and appends active ephemeral SDLC session artifacts.
+        Resolves cross-domain dependencies and appends active ephemeral SDLC session artifacts.
+        Root governance (root AGENTS.md hard rules) is left out by default, because agents
+        already load it as their instructions file; pass include_root_governance=True to pin it.
+        The synthesized context is capped at MAX_CONTEXT_CHARS.
         """
         start_time = time.time()
         query_clean = query.strip()
@@ -601,8 +646,9 @@ class ContextSearchEngine:
         primary_domain = top_results[0]["domain"] if top_results else "root"
         matched_domains = list(dict.fromkeys(r["domain"] for r in top_results))
 
-        # 4. Resolve Root Governance ("Always-On")
-        root_gov = self._get_root_governance()
+        # 4. Resolve Root Governance (opt-in)
+        root_gov = self._get_root_governance() if include_root_governance else None
+        planned = self._planned_domains(matched_domains)
 
         # 5. Resolve Cross-Domain Dependencies
         dependencies = self._get_domain_dependencies(matched_domains)
@@ -613,22 +659,22 @@ class ContextSearchEngine:
             session_artifacts = scan_session_artifacts(work_dir=session_dir, repo_root=self.repo_root)
 
         # 7. Synthesize Comprehensive Lean Markdown Prompt Context
-        synth_lines = [
-            "### Universal Root Governance (Always-On SOT: AGENTS.md)",
-            f"> **Source:** `{root_gov['source']}` | **Status:** Authoritative Global Invariants",
-        ]
-        if root_gov["invariants"]:
-            synth_lines.extend(["", "**Core Monorepo Invariants:**"])
-            for inv in root_gov["invariants"]:
-                synth_lines.append(f"- {inv}")
+        synth_lines: List[str] = []
+        if root_gov is not None:
+            synth_lines.extend([
+                "### Universal Root Governance (AGENTS.md)",
+                f"> **Source:** `{root_gov['source']}` | **Status:** Authoritative Global Invariants",
+            ])
+            if root_gov["invariants"]:
+                synth_lines.extend(["", "**Core Monorepo Invariants:**"])
+                for inv in root_gov["invariants"]:
+                    synth_lines.append(f"- {inv}")
 
         # Active Session Artifacts Section (if present)
         if session_artifacts:
-            synth_lines.extend([
-                "",
-                "---",
-                "### Active SDLC Session Artifacts (Ephemeral State)",
-            ])
+            if synth_lines:
+                synth_lines.extend(["", "---"])
+            synth_lines.append("### Active SDLC Session Artifacts (Ephemeral State)")
             for sa in session_artifacts:
                 synth_lines.append(f"- **{sa['kind'].upper()}: `{sa['title']}`** (`{sa['file_path']}` | Status: `{sa['status']}`)")
                 if sa.get("locked_files"):
@@ -642,9 +688,9 @@ class ContextSearchEngine:
                     synth_lines.append(f"  - Summary: {sa['summary']}")
 
         # Primary Intent Results Section
+        if synth_lines:
+            synth_lines.extend(["", "---"])
         synth_lines.extend([
-            "",
-            "---",
             f"### Context Routing for Intent: '{query_clean}'",
             f"- **Recommended Primary Domain:** `{primary_domain}`",
             f"- **Confidence Score:** {top_results[0]['score'] if top_results else 0.0}",
@@ -653,8 +699,10 @@ class ContextSearchEngine:
         ])
 
         for idx, res in enumerate(top_results, start=1):
+            synth_lines.append(f"{idx}. **[{res['domain']}] {res['section_title']}** (Score: {res['score']})")
+            if res["domain"] in planned:
+                synth_lines.append(f"   {PLANNED_NOTE}")
             synth_lines.extend([
-                f"{idx}. **[{res['domain']}] {res['section_title']}** (Score: {res['score']})",
                 f"   - File: `{res['file_path']}`",
                 f"   - Summary: {res['summary']}",
                 "   - Key Rules & Interfaces:",
@@ -688,12 +736,11 @@ class ContextSearchEngine:
 
         duration_ms = (time.time() - start_time) * 1000.0
 
-        return {
+        result: Dict[str, Any] = {
             "query": query_clean,
             "primary_domain": primary_domain,
             "best_score": top_results[0]["score"] if top_results else 0.0,
             "top_k": top_k,
-            "root_governance": root_gov,
             "dependencies": dependencies,
             "session_artifacts": session_artifacts,
             "results": [
@@ -706,9 +753,13 @@ class ContextSearchEngine:
                     "summary": r["summary"],
                     "excerpt": r["excerpt"],
                     "token_count": r["token_count"],
+                    "planned": r["domain"] in planned,
                 }
                 for r in top_results
             ],
-            "synthesized_context": "\n".join(synth_lines),
+            "synthesized_context": _truncate_context("\n".join(synth_lines), primary_domain),
             "duration_ms": round(duration_ms, 2),
         }
+        if root_gov is not None:
+            result["root_governance"] = root_gov
+        return result

@@ -9,7 +9,7 @@ and on-demand cache reindexing.
 import sys
 import os
 import json
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 
 # Ensure package root is in sys.path
 package_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -23,11 +23,25 @@ from context_router.api import (  # noqa: E402
     build_index,
     sync_index,
     get_active_session_artifacts,
+    list_domains,
+)
+
+# Sent in `initialize`; read by the agent every session, so keep it short (<= 700 chars).
+SERVER_INSTRUCTIONS = (
+    "context-router indexes the domain rules in every AGENTS.md of this monorepo (not source code). "
+    "Call search_context with the task description before opening domain folders: it returns the "
+    "matching rules, the dependencies' contracts and any active plan. Results are fresh: the index "
+    "syncs on every call. Call get_domain_context to read one domain's full AGENTS.md. "
+    "Domains marked planned have rules but no code yet. If nothing matches, read MAP.md."
 )
 
 PROTOCOL_VERSION = "2024-11-05"
 SERVER_NAME = "context-router"
-SERVER_VERSION = "1.1.0"
+SERVER_VERSION = "1.2.0"
+
+# Tools listed by default; the rest stay callable and are listed with CONTEXT_ROUTER_TOOLS=all.
+DEFAULT_TOOLS = ("search_context", "get_domain_context")
+RETRY_HINT = "Retry once; if it fails again, fall back to MAP.md."
 
 
 def create_jsonrpc_response(req_id: Any, result: Any) -> Dict[str, Any]:
@@ -41,17 +55,35 @@ def create_jsonrpc_error(req_id: Any, code: int, message: str, data: Any = None)
     return {"jsonrpc": "2.0", "id": req_id, "error": err}
 
 
+def text_result(req_id: Any, text: str) -> Dict[str, Any]:
+    """A normal (success-shaped) tool result carrying one text block."""
+    return create_jsonrpc_response(req_id, {"content": [{"type": "text", "text": text}]})
+
+
+def _is_known_domain(domain: str) -> bool:
+    target = domain.strip().strip("/")
+    return any(d == target or d.startswith(target + "/") for d in list_domains())
+
+
+def _unknown_domain_text(domain: str) -> str:
+    known = ", ".join(list_domains())
+    return (
+        f'No domain matched "{domain}". Known domains: {known}. '
+        "Try get_domain_context with one of them, or search_context without a domain."
+    )
+
+
 class MCPServer:
     """Stdio-based JSON-RPC 2.0 Model Context Protocol Server."""
 
-    def __init__(self):
-        self.tools = [
+    def __init__(self) -> None:
+        all_tools: List[Dict[str, Any]] = [
             {
                 "name": "search_context",
                 "description": (
-                    "Optimized discovery tool: Search distributed AGENTS.md context artifacts across the monorepo "
-                    "using hybrid semantic similarity and FTS5 full-text search. Unconditionally pins Root Governance rules, "
-                    "auto-resolves cross-domain dependencies, and injects active SDLC task plan/spec artifacts."
+                    "Search the domain rules (AGENTS.md) of the monorepo with a task description. Returns the "
+                    "best-matching rule sections, the contracts of the domains they depend on, and active plans. "
+                    "Call it before opening domain folders."
                 ),
                 "inputSchema": {
                     "type": "object",
@@ -102,7 +134,7 @@ class MCPServer:
             },
             {
                 "name": "get_domain_context",
-                "description": "Retrieve the raw localized AGENTS.md specification for a specified domain.",
+                "description": "Read the full AGENTS.md of one domain (e.g. 'packages/context-router', or 'root').",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -137,6 +169,10 @@ class MCPServer:
                 },
             },
         ]
+        if os.environ.get("CONTEXT_ROUTER_TOOLS", "").strip().lower() == "all":
+            self.tools = all_tools
+        else:
+            self.tools = [t for t in all_tools if t["name"] in DEFAULT_TOOLS]
 
     def handle_request(self, req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         method = req.get("method")
@@ -159,6 +195,7 @@ class MCPServer:
                         "tools": {},
                         "resources": {},
                     },
+                    "instructions": SERVER_INSTRUCTIONS,
                 },
             )
 
@@ -171,27 +208,31 @@ class MCPServer:
 
             try:
                 if tool_name == "search_context":
-                    intent = args.get("intent", "")
+                    intent = str(args.get("intent", "") or "")
                     top_k = int(args.get("top_k", 3))
                     domain = args.get("domain")
                     include_session = bool(args.get("include_session", True))
+                    if not intent.strip():
+                        return text_result(
+                            req_id,
+                            "No intent given. Call search_context with a short task description, "
+                            'e.g. {"intent": "add a lock lease to the lock registry"}.',
+                        )
+                    if domain and not _is_known_domain(str(domain)):
+                        return text_result(req_id, _unknown_domain_text(str(domain)))
                     res = search_context(
                         intent=intent,
                         top_k=top_k,
                         domain_filter=domain,
                         include_session=include_session,
                     )
-                    return create_jsonrpc_response(
-                        req_id,
-                        {
-                            "content": [
-                                {
-                                    "type": "text",
-                                    "text": res["synthesized_context"],
-                                }
-                            ]
-                        },
-                    )
+                    if not res.get("results"):
+                        return text_result(
+                            req_id,
+                            f'No rule section matched "{intent}". Try a broader description, drop the domain '
+                            "filter, or read MAP.md for the list of domains.",
+                        )
+                    return text_result(req_id, res["synthesized_context"])
 
                 elif tool_name == "get_active_session":
                     artifacts = get_active_session_artifacts()
@@ -222,7 +263,10 @@ class MCPServer:
                     )
 
                 elif tool_name == "get_domain_context":
-                    domain = args.get("domain", "")
+                    domain = str(args.get("domain", "") or "")
+                    target = domain.strip().strip("/")
+                    if target not in ("root", "", ".") and not _is_known_domain(target):
+                        return text_result(req_id, _unknown_domain_text(domain))
                     content = get_domain_context(domain=domain)
                     return create_jsonrpc_response(
                         req_id,
@@ -275,7 +319,7 @@ class MCPServer:
                         "content": [
                             {
                                 "type": "text",
-                                "text": f"Error executing tool '{tool_name}': {str(err)}",
+                                "text": f"Error executing tool '{tool_name}': {str(err)}. {RETRY_HINT}",
                             }
                         ],
                         "isError": True,

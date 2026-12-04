@@ -240,6 +240,9 @@ def parse_agents_file(file_path: str, repo_root: str) -> Dict[str, Any]:
     # Extract cross-domain dependencies
     depends_on = extract_dependencies(content, frontmatter, domain)
 
+    # `status: planned` marks a domain that has rules but no code yet
+    status = "planned" if str(frontmatter.get("status", "")).strip() == "planned" else "active"
+
     # Extract top document title
     title_match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
     doc_title = title_match.group(1).strip() if title_match else f"{domain} specification"
@@ -307,6 +310,7 @@ def parse_agents_file(file_path: str, repo_root: str) -> Dict[str, Any]:
         "summary": file_summary,
         "keywords": all_keywords,
         "depends_on": depends_on,
+        "status": status,
         "section_titles": [c.section_title for c in chunks],
         "chunks": chunks,
         "total_tokens_est": sum(c.token_count for c in chunks),
@@ -478,6 +482,7 @@ class RepositoryContextScanner:
                 "path": item["path"],
                 "parent": item["parent"],
                 "depends_on": item.get("depends_on", []),
+                "status": item.get("status", "active"),
                 "title": item["title"],
                 "summary": item["summary"],
                 "keywords": item["keywords"],
@@ -544,8 +549,12 @@ class RepositoryContextScanner:
             deps_str = ", ".join(f"`{d}`" for d in deps_list) if deps_list else "_none_"
             summary = meta["summary"].replace("|", "\\|")
             keywords_preview = ", ".join(f"`{k}`" for k in meta["keywords"][:5])
+            name_cell = f"**`{dom_name}`**"
+            if meta.get("status") == "planned":
+                name_cell += " (planned — no code yet)"
+                keywords_preview = "—"
             lines.append(
-                f"| **`{dom_name}`** | {path_link} | {deps_str} | {summary} | {keywords_preview} | ~{meta['estimated_tokens']} |"
+                f"| {name_cell} | {path_link} | {deps_str} | {summary} | {keywords_preview} | ~{meta['estimated_tokens']} |"
             )
 
         lines.extend([

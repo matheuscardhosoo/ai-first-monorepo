@@ -53,6 +53,7 @@ def main(args: Optional[list] = None):
     search_parser.add_argument("--domain", type=str, default=None, help="Filter by specific domain")
     search_parser.add_argument("--no-session", action="store_true", help="Do not include active ephemeral session artifacts")
     search_parser.add_argument("--json", action="store_true", help="Output raw JSON instead of markdown synthesis")
+    search_parser.add_argument("--with-root", action="store_true", help="Pin root AGENTS.md hard rules (for web chats)")
     search_parser.add_argument("--root", type=str, default=None, help="Repository root path")
 
     # Command: session
@@ -98,6 +99,7 @@ def main(args: Optional[list] = None):
             domain_filter=parsed.domain,
             repo_root=parsed.root,
             include_session=not parsed.no_session,
+            include_root_governance=parsed.with_root,
         )
         if parsed.json:
             print(json.dumps(res, indent=2))
