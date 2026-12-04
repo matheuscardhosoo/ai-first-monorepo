@@ -23,6 +23,10 @@ check-locks: ## Audit docs/plans/ to detect active file locks and conflicts
 check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
 	@python3 .ai/scripts/check-boundaries.py
 
+.PHONY: check-agent-docs
+check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
+	@python3 .ai/scripts/check-agent-docs.py
+
 .PHONY: lint
 lint: ## Run linting across all domains (polyglot dispatch)
 	@.ai/scripts/run-domains.sh lint
@@ -45,7 +49,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: check-locks check-boundaries lint type-check test ## Run every gate; exits non-zero on any failure
+verify: check-locks check-boundaries check-agent-docs lint type-check test ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
@@ -73,6 +77,10 @@ context: ## Pack domain files into a clean text stream for AI prompts (usage: ma
 		echo "--- FILE: $$f ---"; \
 		cat "$$f"; \
 	done
+
+.PHONY: web-context
+web-context: ## Print a paste-ready bundle for web chats
+	@cat AGENTS.md .ai/skills/architecture-standards/SKILL.md
 
 .PHONY: context-budget
 context-budget: ## Estimate token count and file sizes for a domain (usage: make context-budget DOMAIN=packages/auth)
