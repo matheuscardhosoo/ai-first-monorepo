@@ -181,7 +181,7 @@ class TestAgentEvals(unittest.TestCase):
             buf = io.StringIO()
             with redirect_stdout(buf):
                 run_gatekeeper(repo_root=self.repo_root)
-            outs.append("\n".join(l for l in buf.getvalue().splitlines() if "duration" not in l))
+            outs.append("\n".join(ln for ln in buf.getvalue().splitlines() if "duration" not in ln))
         self.assertEqual(outs[0], outs[1])
         self.assertEqual(build_golden(self.repo_root), build_golden(self.repo_root))
 
