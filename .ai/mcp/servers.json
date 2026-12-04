@@ -1,14 +1,19 @@
 {
   "mcpServers": {
     "github": {
+      "default": false,
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-github"
+      ],
       "env": {
         "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}"
       },
       "description": "Allows agents to inspect issues, read pull request diffs, and post review comments directly."
     },
     "postgres-local": {
+      "default": false,
       "command": "npx",
       "args": [
         "-y",
@@ -17,19 +22,21 @@
       ],
       "description": "Allows agents to inspect local database schemas, types, and migrations to write accurate queries."
     },
-    "filesystem": {
-      "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-filesystem", "./apps", "./packages", "./docs"],
-      "description": "Exposes workspace directory access within strict boundaries."
-    },
     "context-router": {
+      "default": true,
       "command": "python3",
-      "args": ["packages/context-router/context_router/mcp_server.py"],
+      "args": [
+        "packages/context-router/context_router/mcp_server.py"
+      ],
       "description": "High-performance hybrid discovery and retrieval routing layer for distributed AGENTS.md files."
     },
     "sentry": {
+      "default": false,
       "command": "npx",
-      "args": ["-y", "@modelcontextprotocol/server-sentry"],
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sentry"
+      ],
       "env": {
         "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}"
       },
