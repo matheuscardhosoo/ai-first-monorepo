@@ -5,13 +5,18 @@ Inherits from BaseAgenticValidator to guarantee structured JSON output ONLY and 
 
 Enforces:
 - File Lock Collision Gate: Active in_progress execution plans (docs/plans/*.md) must not lock overlapping files.
+- Registry Gate (SPEC-AIF-12): a path locked in `origin`'s refs/ai-locks/* by another plan collides
+  with a local in_progress plan. Paths compare by normalized, case-folded key.
+
+Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` remote, the
+registry skipped with AI_LOCKS_OFFLINE=1, and drift (an in_progress plan with no registry lock).
 """
 
 import os
 import glob
 import re
 import sys
-from typing import Dict, List, Union
+from typing import Dict, List, Set, Tuple, Union
 
 # Ensure script can locate base validator
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -22,12 +27,16 @@ if common_dir not in sys.path:
 if current_dir not in sys.path:
     sys.path.insert(0, current_dir)
 
-from agentic_validator import BaseAgenticValidator
+from agentic_validator import BaseAgenticValidator  # noqa: E402 (needs sys.path above)
+import lock_registry  # noqa: E402 (needs sys.path above)
 
 LockItem = Union[str, Dict[str, str]]
 FrontmatterValue = Union[str, List[LockItem]]
 
 PARSE_RULE = "Plan frontmatter must be parseable"
+PATH_RULE = "Lock paths must stay inside the repository"
+COLLISION_RULE = "Multi-Agent Concurrency Invariant"
+REGISTRY_RULE = "Lock registry must be reachable"
 _KEY_VALUE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(?:\s+(.*))?$")
 
 
@@ -121,7 +130,8 @@ class LockValidator(BaseAgenticValidator):
 
     def execute_validation(self):
         plans_dir = os.path.join(self.repo_root, "docs", "plans")
-        active_locks: Dict[str, str] = {}  # file_path -> plan_file
+        active_locks: Dict[str, Tuple[str, str]] = {}  # key -> (path as written, plan file)
+        plan_keys: Dict[str, Dict[str, str]] = {}  # plan id -> {key: path as written}
         plan_files = sorted(glob.glob(os.path.join(plans_dir, "PLAN-*.md")))
 
         for p in plan_files:
@@ -146,6 +156,7 @@ class LockValidator(BaseAgenticValidator):
             if data.get("status") != "in_progress":
                 continue
 
+            keys = plan_keys.setdefault(os.path.splitext(os.path.basename(p))[0], {})
             for item in locked_files:
                 path = item.get("path", "") if isinstance(item, dict) else item
                 clean_path = path.strip().replace(os.sep, "/")
@@ -157,19 +168,82 @@ class LockValidator(BaseAgenticValidator):
                         fix="Give every locked_files item a 'path'.",
                     )
                     continue
-                if clean_path in active_locks:
-                    other_plan = active_locks[clean_path]
+                try:
+                    key = lock_registry.lock_key(clean_path)
+                except lock_registry.LockPathError as exc:
+                    self.add_violation(
+                        file=rel_p,
+                        rule=PATH_RULE,
+                        message=str(exc),
+                        fix="Lock a path relative to the repository root, outside .git/.",
+                    )
+                    continue
+                keys.setdefault(key, clean_path)
+                if key in active_locks:
+                    other_path, other_plan = active_locks[key]
+                    if other_plan == rel_p:
+                        continue
                     self.add_violation(
                         file=clean_path,
-                        rule="Multi-Agent Concurrency Invariant",
+                        rule=COLLISION_RULE,
                         message=f"Collision: file is locked by both '{other_plan}' and '{rel_p}'",
-                        fix=f"File '{clean_path}' is already locked by active plan '{other_plan}'. Wait for plan completion or release lock before modifying.",
+                        fix=f"File '{other_path}' is already locked by active plan '{other_plan}'. Wait for plan completion or release lock before modifying.",
                     )
                 else:
-                    active_locks[clean_path] = rel_p
+                    active_locks[key] = (clean_path, rel_p)
+
+        warnings: List[str] = []
+        registry_plans = self.check_registry(plan_keys, warnings)
+        for warning in warnings:
+            print(f"check-locks: warning: {warning}", file=sys.stderr)
 
         self.metadata["active_locks_count"] = len(active_locks)
-        self.metadata["active_locks"] = sorted(active_locks.keys())
+        self.metadata["active_locks"] = sorted(path for path, _ in active_locks.values())
+        self.metadata["compared_plans"] = len(set(plan_keys) | registry_plans)
+        self.metadata["warnings"] = warnings
+
+    def check_registry(self, plan_keys: Dict[str, Dict[str, str]], warnings: List[str]) -> Set[str]:
+        """Compare local in_progress plans with origin's lock refs. Returns the registry's plan ids."""
+        if not lock_registry.has_remote(self.repo_root):
+            self.metadata["registry"] = "skipped"
+            warnings.append("no 'origin' remote: the lock registry was not checked.")
+            return set()
+        try:
+            entries = lock_registry.read_registry(self.repo_root)
+        except lock_registry.RegistryUnavailable as exc:
+            if os.environ.get("AI_LOCKS_OFFLINE") == "1":
+                self.metadata["registry"] = "offline"
+                warnings.append(f"AI_LOCKS_OFFLINE=1: the lock registry was not checked ({exc}).")
+                return set()
+            self.metadata["registry"] = "unavailable"
+            self.add_violation(
+                file="origin",
+                rule=REGISTRY_RULE,
+                message=str(exc),
+                fix="Retry when 'origin' is reachable. Only a human may set AI_LOCKS_OFFLINE=1 to skip the registry check.",
+            )
+            return set()
+
+        self.metadata["registry"] = "ok"
+        by_key = {entry.record.key or entry.record.path.lower(): entry.record for entry in entries.values()}
+        for plan_id in sorted(plan_keys):
+            missing = 0
+            for key, path in sorted(plan_keys[plan_id].items()):
+                holder = by_key.get(key)
+                if holder is None:
+                    missing += 1
+                elif holder.plan != plan_id:
+                    self.add_violation(
+                        file=path,
+                        rule=COLLISION_RULE,
+                        message=f"Collision: file is locked in the registry by {holder.describe()} and by local plan '{plan_id}'",
+                        fix=f"Do not edit '{path}'. Wait for '{holder.plan}' to release it, or ask a human.",
+                    )
+            if missing:
+                warnings.append(
+                    f"drift: {plan_id} locks {missing} path(s) with no registry lock; run make lock-acquire PLAN={plan_id}"
+                )
+        return {record.plan for record in by_key.values()}
 
 
 if __name__ == "__main__":
