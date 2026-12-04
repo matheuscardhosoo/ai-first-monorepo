@@ -43,6 +43,7 @@ Add an entry to `docs/knowledge/lessons-learned.md`:
 - Rule: <imperative rule>
 - Enforced by: <test, check script or make target> | review only
 ```
+Use the next free id (the last `### R-` number + 1); write `review only` when no check enforces the rule yet. Run `make check-knowledge`. Add one line under `## [Unreleased]` → `### Fixed` in `CHANGELOG.md`.
 If an architecture rule was broken, propose (do not apply) a change to `architecture-standards` or the domain `AGENTS.md` in the PR.
 
 ## 6. PR

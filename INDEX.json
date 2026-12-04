@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T19:17:08Z",
+  "generated_at": "2026-12-04T19:37:21Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -12,6 +12,7 @@
       "title": "AGENTS.md \u2014 canonical agent rules",
       "summary": "AI-native polyglot monorepo (TypeScript, Python, Go, Rust). apps/ hold deployables. packages/ hold shared domains. docs/ holds epics, specs, plans, ADRs and RCAs.",
       "keywords": [
+        "## [Unreleased]",
         ".ai/cost-optimization.md",
         ".ai/skills/",
         ".codegraph/",
@@ -38,10 +39,9 @@
         "failed",
         "gate",
         "gh",
-        "index.ts",
-        "locked_files",
-        "make check-locks",
-        "make search-context INTENT=\"...\""
+        "git log -1",
+        "grep -m1 '^## \\[' CHANGELOG.md",
+        "index.ts"
       ],
       "sections": [
         "Overview & Architecture",
@@ -51,7 +51,7 @@
         "Navigation",
         "Model tiers"
       ],
-      "estimated_tokens": 743
+      "estimated_tokens": 802
     },
     "apps/api-gateway": {
       "domain": "apps/api-gateway",

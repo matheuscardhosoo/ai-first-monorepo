@@ -71,6 +71,10 @@ unlock: ## Human only: clear a plan's registry locks; a live lease needs FORCE=1
 check-boundaries: ## Check domain boundaries (no packages -> apps, public contracts, no cycles)
 	@python3 .ai/scripts/check-boundaries.py
 
+.PHONY: check-knowledge
+check-knowledge: ## Check lessons-learned entries (date, evidence, rule, enforcement) and CHANGELOG [Unreleased]
+	@python3 .ai/scripts/check-knowledge.py
+
 .PHONY: check-context-budget
 check-context-budget: ## Check AGENTS.md files stay inside their size budget
 	@python3 .ai/scripts/check-context-budget.py
@@ -136,7 +140,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean

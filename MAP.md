@@ -21,7 +21,7 @@ root (./AGENTS.md)
 
 | Domain | Path | Dependencies | Core Responsibilities | Key Capabilities / Exports | Est. Tokens |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| **`root`** | [`AGENTS.md`](AGENTS.md) | _none_ | AI-native polyglot monorepo (TypeScript, Python, Go, Rust). apps/ hold deployables. packages/ hold shared domains. docs/ holds epics, specs, plans, ADRs and RCAs. | `.ai/cost-optimization.md`, `.ai/skills/`, `.codegraph/`, `<domain>/AGENTS.md`, `CONVENTIONS.md` | ~743 |
+| **`root`** | [`AGENTS.md`](AGENTS.md) | _none_ | AI-native polyglot monorepo (TypeScript, Python, Go, Rust). apps/ hold deployables. packages/ hold shared domains. docs/ holds epics, specs, plans, ADRs and RCAs. | `## [Unreleased]`, `.ai/cost-optimization.md`, `.ai/skills/`, `.codegraph/`, `<domain>/AGENTS.md` | ~802 |
 | **`apps/api-gateway`** (planned — no code yet) | [`apps/api-gateway/AGENTS.md`](apps/api-gateway/AGENTS.md) | `packages/auth`, `packages/common`, `packages/database` | This document is the localized context artifact for the deployable apps/api-gateway service. | — | ~260 |
 | **`apps/web`** (planned — no code yet) | [`apps/web/AGENTS.md`](apps/web/AGENTS.md) | `apps/api-gateway`, `packages/common` | This document is the localized context artifact for the deployable apps/web client application. | — | ~220 |
 | **`packages/agent-evals`** | [`packages/agent-evals/AGENTS.md`](packages/agent-evals/AGENTS.md) | `packages/common`, `packages/context-router` | This document is the localized context artifact for the @monorepo/agent-evals package. All agents working within packages/agent-evals must adhere to these domain rules and boundaries. | `@monorepo/agent-evals`, `AGENTS.md`, `Accuracy`, `CI Gate Enforcement:`, `Deterministic Benchmarking:` | ~460 |

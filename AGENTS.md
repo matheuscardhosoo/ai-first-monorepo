@@ -29,6 +29,8 @@ make install-agents                    # after cloning, or after editing .ai/mcp
 9. Make max 2 fix attempts on a failing test. Then stop, roll back, and ask a human.
 10. Bound output: `cmd 2>&1 | tail -n 50`. Read line ranges for files over 300 lines.
 11. Trace every change to an approved Epic/Spec or `ready` issue.
+12. Every PR adds one line under `## [Unreleased]` in CHANGELOG.md.
+13. Before saying something is fixed, re-run the exact reproduction; check `grep -m1 '^## \[' CHANGELOG.md` and `git log -1` to tell released vs merged vs in progress.
 
 ## Where to look
 - Domain rules: `<domain>/AGENTS.md`. Do not crawl the repo. Find the domain with `make search-context INTENT="..."` or `MAP.md`.
