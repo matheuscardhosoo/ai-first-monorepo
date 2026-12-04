@@ -170,5 +170,95 @@ class CheckDocsTest(unittest.TestCase):
         self.assert_fails_on(payload, "README.md", "does not exist")
 
 
+    # Finding 1: links from docs/ must stay inside docs/ (the Pages source).
+    def test_docs_link_outside_docs_fails(self):
+        self.write("docs/guide/extra.md", "# Extra\n\nSee [make](../../Makefile).\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "docs/guide/extra.md", "../../Makefile")
+        hit = [v for v in payload["violations"] if v["file"] == "docs/guide/extra.md"][0]
+        self.assertIn("https://github.com/owner/repo/blob/master/Makefile", hit["fix"])
+
+    def test_readme_may_link_outside_docs(self):
+        self.write("README.md", "# Repo\n\nSee [make](Makefile) and [home](docs/index.md).\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    # Finding 2: absolute, escaping, titled and encoded links.
+    def test_absolute_link_fails(self):
+        self.write("docs/guide/extra.md", "# Extra\n\n[x](/etc/hosts)\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "docs/guide/extra.md", "absolute path")
+
+    def test_link_escaping_repo_fails(self):
+        self.write("README.md", "# Repo\n\n[x](../../../../../../../etc/hosts)\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "README.md", "etc/hosts")
+
+    def test_link_with_title_is_checked(self):
+        self.write("docs/index.md", '# Home\n\nSee [gone](guide/missing.md "Missing page").\n')
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "docs/index.md", "guide/missing.md")
+
+    def test_link_with_title_to_real_file_passes(self):
+        self.write("docs/index.md", '# Home\n\nSee [ref](guide/reference.md "Reference").\n')
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    def test_percent_encoded_link_resolves(self):
+        self.write("docs/guide/my page.md", "# Page\n")
+        self.write("docs/index.md", "# Home\n\nSee [p](guide/my%20page.md).\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    # Finding 3: make calls with flags or variables before the target.
+    def test_make_with_variable_before_target(self):
+        self.write("README.md", "# Repo\n\n`make DOMAIN=packages/x nope`\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "README.md", "nope")
+
+    def test_make_with_flag_before_target(self):
+        self.write("README.md", "# Repo\n\n```bash\nmake -s -k nope\n```\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "README.md", "nope")
+
+    def test_make_with_known_target_after_variable_passes(self):
+        self.write("README.md", "# Repo\n\n`make STRICT=1 lint`\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    def test_make_dash_c_is_skipped(self):
+        self.write("README.md", "# Repo\n\n`make -C other/dir build-thing`\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    # Finding 4: Liquid outside the allow-listed status page breaks the Pages build.
+    def test_liquid_in_docs_fails(self):
+        self.write("docs/specs/SPEC-1.md", "# Spec\n\n```yaml\nrun: echo ${{ github.sha }}\n```\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "docs/specs/SPEC-1.md", "Liquid")
+
+    def test_liquid_tag_in_docs_fails(self):
+        self.write("docs/guide/extra.md", "# Extra\n\n{% include x.html %}\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assert_fails_on(payload, "docs/guide/extra.md", "Liquid")
+
+    def test_liquid_in_status_page_allowed(self):
+        self.write("docs/guide/status.md", "# Status\n\n{% for p in site.pages %}{{ p.title }}{% endfor %}\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
+    def test_liquid_outside_docs_is_ignored(self):
+        self.write("README.md", "# Repo\n\nCI uses `${{ github.sha }}`.\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 0, payload["violations"])
+
 if __name__ == "__main__":
     unittest.main()

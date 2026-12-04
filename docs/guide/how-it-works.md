@@ -66,9 +66,9 @@ When an agent is unsure between two tiers, it picks the higher one and says why.
 - **Root `AGENTS.md`**: only the rules that apply everywhere. It must stay under 5,000 bytes (about 1,250 tokens).
 - **One `AGENTS.md` per domain** (for example `packages/auth/AGENTS.md`): the rules for that piece of code only. Max 2,500 bytes each.
 - **Skills** (`.ai/skills/<name>/SKILL.md`): a playbook loaded only when the task needs it.
-- **Tool wrappers** (`CLAUDE.md`, `GEMINI.md`, Cursor rules): one line that imports `AGENTS.md`. There is one source of truth, so tools never disagree.
+- **Tool wrappers** (`CLAUDE.md`, `GEMINI.md`, `.cursor/rules/agents.mdc`): small files that import or point to `AGENTS.md` instead of copying its rules. There is one source of truth, so tools never disagree.
 
-`make check-context-budget` and `make check-agent-docs` enforce all of this.
+`make check-context-budget` enforces the size limits. `make check-agent-docs` checks that `CLAUDE.md` and `GEMINI.md` import `AGENTS.md` and that every skill and agent file has the right header. Nothing checks the Cursor rules file yet.
 
 ## A search tool instead of crawling
 
@@ -94,7 +94,7 @@ To make sure the search keeps working, **agent evals** (`packages/agent-evals`) 
 |---|---|
 | `check-locks` | two active plans lock the same file |
 | `check-boundaries` | a package imports an app, code reaches into another package's internals, or packages import each other in a circle |
-| `check-agent-docs` | a tool file copies rules instead of importing `AGENTS.md`, or a skill or agent file is malformed |
+| `check-agent-docs` | `CLAUDE.md` or `GEMINI.md` copies rules instead of importing `AGENTS.md`, or a skill or agent file is malformed |
 | `check-context-budget` | an `AGENTS.md` file is too big |
 | `check-docs` | this guide names a command or file that does not exist, or misses a command, skill or agent |
 | `check-mcp-configs` | an editor's tool config drifted from `.ai/mcp/servers.json` |

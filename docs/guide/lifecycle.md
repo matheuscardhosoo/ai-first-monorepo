@@ -14,7 +14,7 @@ The exact phase rules are in the [SDLC reference](../sdlc.md).
 | # | Stage | Who works | Skill | Output | Human gate |
 |---|---|---|---|---|---|
 | 0 | Sort the request | agent | (from the conventions) | a tier: trivial, simple, medium or complex | — |
-| 1 | Define the problem | `product-manager` agent | `product-pipeline` | `docs/epics/EPIC-…md` | Product Owner sets `product_approved` |
+| 1 | Define the problem | agent (`product-manager` runs its `discovery` step) | `product-pipeline` | `docs/epics/EPIC-…md` | Product Owner sets `product_approved` |
 | 2 | Design the solution | `staff-architect` agent | `tech-design` | `docs/specs/SPEC-…md`, ADRs, GitHub issues | Architect sets `tech_approved` |
 | 3 | Pick what runs next | agent | `triage-issues` | a proposed order | Maintainer adds the `ready` label |
 | 4 | Build it | `senior-engineer` agent | `implement-issue` | `docs/plans/PLAN-…md`, code, tests, PR | — |
