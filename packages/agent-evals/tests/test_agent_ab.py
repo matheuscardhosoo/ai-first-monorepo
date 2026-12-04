@@ -151,6 +151,17 @@ class ContaminationTest(unittest.TestCase):
         m = self._run({"type": "tool_use", "id": "t1", "name": "mcp__context-router__search_context", "input": {}})
         self.assertEqual(len(contamination("none", m)), 1)
 
+    def test_reading_router_or_codegraph_sources_is_not_contamination(self):
+        m = self._run(
+            _bash("t1", "cat packages/context-router/context_router/engine.py"),
+            _bash("t2", "grep -rn sync_index packages/context-router/ docs/code-intelligence.md .codegraph/x"),
+        )
+        self.assertEqual(contamination("none", m), [])
+
+    def test_codegraph_after_npx_or_pipe_is_flagged(self):
+        m = self._run(_bash("t1", "git diff --name-only | codegraph affected --stdin"), _bash("t2", "npx codegraph explore x"))
+        self.assertEqual(len(contamination("none", m)), 2)
+
     def test_clean_runs_are_not_flagged(self):
         m = self._run(_bash("t1", "grep -rn locked_files docs/"))
         self.assertEqual(contamination("none", m), [])
@@ -232,6 +243,20 @@ class ReportTest(unittest.TestCase):
     def test_skipped_arm_is_reported(self):
         self.assertIn("router+codegraph", self.text)
         self.assertIn("codegraph not installed", self.text)
+
+    def test_incomplete_run_is_listed(self):
+        partial = RunRecord(
+            arm="router", task_id="q-rules-1", run_n=3,
+            metrics=parse_stream([_assistant("m1", [{"type": "text", "text": "x"}])]),
+            grade=0.0, exit_code=124,
+        )
+        text = render_report(
+            self.records + [partial], date="d", sha="s", model="m", n=3, command="c",
+            skipped={}, raw_dir="packages/agent-evals/out/run-1",
+        )
+        self.assertIn("| q-rules-1 | router | 3 | 0 | 1 |", text)
+        self.assertIn("router / q-rules-1 / run 3: exit 124", text.split("## Incomplete runs")[1])
+        self.assertIn("packages/agent-evals/out/run-1/<arm>/<task>/<n>.{jsonl,stderr,exit}", text)
 
     def test_grade_range_shown(self):
         self.assertIn("0.50–0.75–1.00", self.text)
@@ -464,7 +489,8 @@ class RunScriptTest(unittest.TestCase):
         with open(self.log) as f:
             log = f.read()
         for flag in ("-p", "--output-format", "stream-json", "--verbose", "--strict-mcp-config",
-                     "--permission-mode", "acceptEdits", "--max-budget-usd", "0.5", "sonnet"):
+                     "--permission-mode", "acceptEdits", "--max-budget-usd", "0.5", "sonnet",
+                     "--disallowed-tools", "Bash(git push:*)"):
             self.assertIn(flag, log.splitlines())
         self.assertIn('"mcpServers": {}', log)
         # claude ran in a detached worktree, not in the checkout
@@ -476,7 +502,8 @@ class RunScriptTest(unittest.TestCase):
         ).stdout.strip().splitlines()
         self.assertEqual(len(wts), 1)
         with open(out.replace(".jsonl", ".changes")) as f:
-            self.assertIn("agent-scratch.txt", f.read())
+            # Only the agent's edit: the index setup was committed in the worktree first.
+            self.assertEqual(f.read().split(), ["agent-scratch.txt"])
 
     def test_edit_task_writes_verify_exit_code(self):
         res = self._run("router", "e-edit-1", "1")
@@ -493,6 +520,17 @@ class RunScriptTest(unittest.TestCase):
         self.assertEqual(res.returncode, ab_eval.SKIP_EXIT)
         self.assertIn("SKIP", res.stdout + res.stderr)
         self.assertFalse(os.path.exists(self.log))
+
+    def test_codegraph_arm_skips_when_index_build_fails(self):
+        fake = os.path.join(self.bin, "codegraph")
+        with open(fake, "w") as f:
+            f.write("#!/usr/bin/env bash\nexit 1\n")
+        os.chmod(fake, 0o755)
+        res = self._run("router+codegraph", "q-code-1", "1")
+        self.assertEqual(res.returncode, ab_eval.SKIP_EXIT)
+        self.assertIn("could not build", res.stdout)
+        self.assertFalse(os.path.exists(self.log))
+        self.assertEqual(self._status(), "")
 
     def test_bad_arguments(self):
         self.assertEqual(self._run("bogus", "q-code-1", "1").returncode, 2)

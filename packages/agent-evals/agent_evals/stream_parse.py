@@ -15,8 +15,9 @@ Counting rules (AIF-10):
 
 import fnmatch
 import json
+import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 USAGE_FIELDS = (
     ("input_tokens", "input_tokens"),
@@ -36,14 +37,20 @@ TOOL_GROUPS = {
     "NotebookEdit": "Edit",
 }
 
-# Per arm: substrings that show a run reached a layer its arm does not have.
-# Matched against Bash commands; any `mcp__<server>__` call is matched by server.
-ARM_FORBIDDEN = {
-    "none": ("search-context", "context-router", "context_router", "codegraph"),
-    "router": ("codegraph",),
+# Invocations of a retrieval layer from Bash. Reading the layer's source code
+# (`cat packages/context-router/...`) is not an invocation and stays clean.
+ROUTER_CALLS = (
+    r"\b(?:search|sync|index|watch)-context\b",
+    r"context_router[/.](?:cli|api|mcp_server)\b",
+    r"\.ai/scripts/context-router\.py",
+)
+CODEGRAPH_CALLS = (r"(?:^|[;&|(`]\s*|\b(?:npx|exec|xargs|env)\s+)codegraph\s",)
+ARM_FORBIDDEN: Dict[str, Tuple[str, ...]] = {
+    "none": ROUTER_CALLS + CODEGRAPH_CALLS,
+    "router": CODEGRAPH_CALLS,
     "router+codegraph": (),
 }
-ARM_MCP_SERVERS = {
+ARM_MCP_SERVERS: Dict[str, Tuple[str, ...]] = {
     "none": (),
     "router": ("context-router",),
     "router+codegraph": ("context-router", "codegraph"),
@@ -238,8 +245,8 @@ def contamination(arm: str, metrics: RunMetrics) -> List[str]:
         if server not in allowed_servers:
             reasons.append(f"MCP: {server or 'unknown'} server called")
     for command in metrics.bash_commands:
-        hits = [t for t in ARM_FORBIDDEN.get(arm, ()) if t in command]
+        hits = [m.group(0).strip() for pat in ARM_FORBIDDEN.get(arm, ()) for m in [re.search(pat, command)] if m]
         if hits:
             short = command if len(command) <= 80 else command[:77] + "..."
-            reasons.append(f"Bash: {short} (matches {', '.join(hits)})")
+            reasons.append(f"Bash: {short} (calls {', '.join(hits)})")
     return reasons

@@ -6,7 +6,8 @@
 #
 # Runs `claude -p` on the task prompt inside a detached git worktree of HEAD (so the
 # agent's edits never touch your checkout), with only the arm's MCP servers
-# (--strict-mcp-config). The worktree is removed afterwards.
+# (--strict-mcp-config). The worktree shares this repo's remotes, so `git push` is
+# denied to the agent. The worktree is removed afterwards.
 #
 # Env: MODEL (sonnet) · BUDGET (1, USD per run) · TIMEOUT_S (600)
 #      OUT_DIR (packages/agent-evals/out) · CLAUDE_BIN (claude)
@@ -83,6 +84,16 @@ fi
 
 if ! py mcp-config "$ARM" "$WT" >"$BASE.mcp.json"; then exit 2; fi
 
+# Same setup in every arm: build the context-router index now, so the router arm
+# does not pay the cold start inside its timed run. Then commit whatever the
+# setup changed on the detached HEAD (discarded with the worktree), so
+# <n>.changes holds only the agent's edits.
+(cd "$WT" && make -s index-context) >"$BASE.setup.log" 2>&1 \
+  || echo "warning: index-context failed in the worktree (see $BASE.setup.log)" >&2
+git -C "$WT" add -A >/dev/null 2>&1
+git -C "$WT" -c user.name=ab-run -c user.email=ab-run@localhost -c core.hooksPath=/dev/null \
+  commit -q --no-verify --allow-empty -m "ab_run setup" >/dev/null 2>&1
+
 with_timeout() {
   if command -v timeout >/dev/null 2>&1; then timeout "$TIMEOUT_S" "$@"
   elif command -v gtimeout >/dev/null 2>&1; then gtimeout "$TIMEOUT_S" "$@"
@@ -99,6 +110,7 @@ with_timeout() {
     --model "$MODEL" \
     --strict-mcp-config --mcp-config "$BASE.mcp.json" \
     --permission-mode acceptEdits \
+    --disallowed-tools "Bash(git push:*)" \
     --max-budget-usd "$BUDGET" \
     >"$BASE.jsonl" 2>"$BASE.stderr" </dev/null
 )

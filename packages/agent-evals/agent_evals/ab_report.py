@@ -72,6 +72,7 @@ def render_report(
     n: int,
     command: str,
     skipped: Mapping[str, str],
+    raw_dir: str = "",
 ) -> str:
     arms = _ordered([r.arm for r in records])
     tasks = _ordered([r.task_id for r in records])
@@ -84,6 +85,10 @@ def render_report(
         f"- Model: `{model}` (pinned mid tier for every arm)",
         f"- N per arm: {n}",
         f"- Command: `{command}`",
+    ]
+    if raw_dir:
+        out.append(f"- Raw runs: `{raw_dir}/<arm>/<task>/<n>.{{jsonl,stderr,exit}}` (git-ignored)")
+    out += [
         "",
         "Cells are min–median–max over runs. Never conclude from one run.",
         "Tokens = input + output + cache read + cache creation, summed over unique assistant messages.",
@@ -145,6 +150,7 @@ def render_report(
         for r in failed:
             out.append(
                 f"- {r.arm} / {r.task_id} / run {r.run_n}: exit {r.exit_code}, no final `result` event"
+                " (see its `.stderr`)"
             )
         out.append("")
     return "\n".join(out)

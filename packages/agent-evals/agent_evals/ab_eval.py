@@ -28,14 +28,10 @@ if PKG_ROOT not in sys.path:
     sys.path.insert(0, PKG_ROOT)
 
 from agent_evals.ab_report import RunRecord, render_report  # noqa: E402
-from agent_evals.stream_parse import contamination, grade, parse_file  # noqa: E402
+from agent_evals.stream_parse import ARM_MCP_SERVERS, contamination, grade, parse_file  # noqa: E402
 
 ARMS = ("none", "router", "router+codegraph")
-ARM_SERVERS: Dict[str, Tuple[str, ...]] = {
-    "none": (),
-    "router": ("context-router",),
-    "router+codegraph": ("context-router", "codegraph"),
-}
+ARM_SERVERS = ARM_MCP_SERVERS
 DEFAULT_ARMS = "none router router+codegraph"
 TASKS_FILE = os.path.join(PKG_ROOT, "agent_tasks.json")
 SERVERS_FILE = os.path.join(REPO_ROOT, ".ai", "mcp", "servers.json")
@@ -173,6 +169,7 @@ def _write_report(args: argparse.Namespace, records: List[RunRecord], skipped: D
     text = render_report(
         records, date=args.date, sha=git_sha(), model=args.model, n=args.n,
         command=_command(args), skipped=skipped,
+        raw_dir=os.path.relpath(args.out, REPO_ROOT) if args.out.startswith(REPO_ROOT) else args.out,
     )
     os.makedirs(args.report_dir, exist_ok=True)
     path = report_path(args.report_dir, args.date)
