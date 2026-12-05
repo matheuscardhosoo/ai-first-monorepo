@@ -36,11 +36,12 @@ import sys
 import time
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Union
+from typing import Callable, Dict, Iterable, List, NamedTuple, Optional, Sequence, Set, Union
 
 Clock = Callable[[], datetime]
 
 REF_PREFIX = "refs/ai-locks/"
+DONE_PREFIX = "refs/ai-done/"  # one ref per finished plan whose master copy still says in_progress
 LEASE = timedelta(hours=4)
 GRACE = timedelta(minutes=10)
 EXPIRING = timedelta(minutes=30)
@@ -209,6 +210,7 @@ def is_contract(key: str) -> bool:
     That is index.ts, api.go or __init__.py at the domain root, or the __init__.py of
     the domain's Python package, named after the domain with '-' as '_':
     `packages/<d>/<d_pkg>/__init__.py` or `packages/<d>/src/<d_pkg>/__init__.py`.
+    TypeScript and Go domains may keep the contract in `src/`: `src/index.ts`, `src/api.go`.
     Other nested __init__.py files (`src/__init__.py`, `tests/__init__.py`) are not contracts.
     """
     parts = key.split("/")
@@ -216,6 +218,8 @@ def is_contract(key: str) -> bool:
         return False
     if len(parts) == 3:
         return parts[2] in CONTRACT_FILES
+    if parts[2:] in (["src", "index.ts"], ["src", "api.go"]):
+        return True
     package = parts[1].replace("-", "_")
     if parts[-1] != "__init__.py":
         return False
@@ -621,22 +625,30 @@ def owns(paths: Iterable[str], plan: str, *, repo: str = ".", remote: str = "ori
 
 
 def current_plan(root: str) -> str:
-    """The worktree's plan id: $AI_PLAN_ID, else `.ai/cache/plan-id`, else ''."""
-    plan = os.environ.get("AI_PLAN_ID", "").strip()
+    """The worktree's plan id: its `.ai/cache/plan-id`, else $AI_PLAN_ID, else ''.
+
+    The worktree's own file wins: a session may have exported AI_PLAN_ID for one plan and
+    then edit a file in another plan's worktree (PR 55 re-review R4).
+    """
+    try:
+        with open(os.path.join(root, PLAN_ID_FILE), encoding="utf-8") as handle:
+            plan = handle.read().strip()
+    except OSError:
+        plan = ""
     if not plan:
-        try:
-            with open(os.path.join(root, PLAN_ID_FILE), encoding="utf-8") as handle:
-                plan = handle.read().strip()
-        except OSError:
-            plan = ""
+        plan = os.environ.get("AI_PLAN_ID", "").strip()
     return os.path.splitext(os.path.basename(plan))[0] if plan else ""
 
 
 def _record_commit(repo: str, record: LockRecord) -> str:
+    return _record_commit_message(repo, record.to_message())
+
+
+def _record_commit_message(repo: str, message: str) -> str:
     tree = _git(repo, ["hash-object", "-t", "tree", "-w", "--stdin"], stdin="")
     if tree.returncode != 0:
         raise LocalGitError(f"cannot write the empty tree: {tree.stderr.strip()}")
-    commit = _git(repo, ["commit-tree", tree.stdout.strip(), "-m", record.to_message()], identity=True)
+    commit = _git(repo, ["commit-tree", tree.stdout.strip(), "-m", message], identity=True)
     if commit.returncode != 0:
         raise LocalGitError(f"cannot write the lock commit: {commit.stderr.strip()}")
     return commit.stdout.strip()
@@ -839,6 +851,33 @@ def delete_entries(repo: str, entries: Sequence[RegistryEntry], *, remote: str =
     if pushed.returncode != 0:
         raise _push_error(remote, pushed)
     return released
+
+
+_PLAN_ID = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def mark_done(repo: str, plan: str, *, remote: str = "origin") -> None:
+    """Record on `remote` that `plan` is finished: `refs/ai-done/<plan>`.
+
+    agent-finish writes it when a squash merge left the plan in_progress on master.
+    check-locks and lock-adopt then treat that plan as finished. Idempotent.
+    """
+    if not _PLAN_ID.match(plan):
+        raise LockPathError(f"not a plan id: {plan!r}")
+    commit = _record_commit_message(repo, f"done {plan}\n")
+    pushed = _git(repo, ["push", "--porcelain", "--force", remote, f"{commit}:{DONE_PREFIX}{plan}"], network=True)
+    if pushed.returncode != 0:
+        raise _push_error(remote, pushed)
+
+
+def read_done(repo: str, remote: str = "origin") -> Set[str]:
+    """Plan ids that `remote` records as finished (refs/ai-done/*). Raises RegistryUnavailable."""
+    listed = _git(repo, ["ls-remote", remote, f"{DONE_PREFIX}*"], network=True)
+    if listed.returncode != 0:
+        raise RegistryUnavailable(f"cannot reach '{remote}': {listed.stderr.strip()}")
+    return {ref[len(DONE_PREFIX):] for _, ref in
+            (line.split("\t", 1) for line in listed.stdout.splitlines() if "\t" in line)
+            if ref.startswith(DONE_PREFIX)}
 
 
 def release(repo: str, plan: str, *, remote: str = "origin") -> List[str]:

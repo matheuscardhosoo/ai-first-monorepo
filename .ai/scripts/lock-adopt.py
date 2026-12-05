@@ -11,8 +11,9 @@ drift (F7). This script reads every `docs/plans/PLAN-*.md` on every branch of
 - A path another plan holds is reported as a conflict, even when its lease has
   expired: adoption never steals.
 - It reads branches by object id and writes no local ref.
-- The default branch (`master`) is skipped: a plan there is merged work. After a squash
-  merge its copy can still say in_progress (PR 55 review F5); that is not live work.
+- Plans committed straight to `master` (docs plans) are live work and are adopted.
+  A squash merge can leave a finished plan in_progress on master (PR 55 review F5):
+  agent-finish then writes `refs/ai-done/<plan>`, and a plan with that marker is skipped.
 - A plan that is completed, failed or rolled_back on any branch is finished, even if
   another branch still has an older in_progress copy.
 
@@ -42,7 +43,6 @@ from lock_registry import (  # noqa: E402
 
 PLANS_DIR = "docs/plans"
 HEADS = "refs/heads/"
-DEFAULT_BRANCH = "master"
 FINISHED = ("completed", "failed", "rolled_back")
 
 
@@ -110,11 +110,9 @@ def in_progress_plans(repo: str, remote: str = "origin") -> Tuple[List[RemotePla
     branches = remote_branches(repo, remote)
     _fetch_missing(repo, remote, [sha for _, sha in branches])
     plans: Dict[str, RemotePlan] = {}
-    finished: Set[str] = set()
+    finished: Set[str] = set(lock_registry.read_done(repo, remote))
     warnings: List[str] = []
     for branch, sha in branches:
-        if branch == DEFAULT_BRANCH:
-            continue
         tree = _git(repo, ["ls-tree", "--name-only", sha, f"{PLANS_DIR}/"])
         if tree.returncode != 0:
             raise LocalGitError(f"cannot list {PLANS_DIR} on {branch}: {tree.stderr.strip()}")

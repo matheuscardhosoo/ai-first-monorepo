@@ -119,9 +119,17 @@ def finish(repo: str, plan: str, *, status: str = "completed", force: bool = Fal
         on_master = _git(wt, ["show", f"{remote}/master:{plan_rel}"])
         if on_master.returncode == 0 and _frontmatter_value(on_master.stdout, "status") == "in_progress":
             # Squash-merged before agent-finish ran: master keeps the in_progress copy.
-            # lock-adopt skips master, so it is not re-locked; a docs PR fixes the record.
+            # A done marker (refs/ai-done/<plan>) tells check-locks and lock-adopt that the
+            # plan is finished; a docs PR still fixes the record on master.
+            try:
+                lock_registry.mark_done(wt, plan, remote=remote)
+            except lock_registry.RegistryUnavailable as exc:
+                return fail(f"{exc}; cannot record {plan} as done, retry make agent-finish PLAN={plan}", 3)
+            except lock_registry.RegistryError as exc:
+                return fail(f"cannot record {plan} as done: {exc}", 4)
             say(f"warning: {remote}/master still has {plan} with status in_progress (merged before "
-                f"agent-finish). lock-adopt ignores master; open a docs PR that sets it to {status}.")
+                f"agent-finish). Recorded {lock_registry.DONE_PREFIX}{plan}, so check-locks and lock-adopt "
+                f"treat it as finished; open a docs PR that sets it to {status}.")
 
     if _frontmatter_value(text, "release_on") == "merge" and not merged:
         say(f"{plan} has release_on: merge and {branch} is not merged; locks kept")

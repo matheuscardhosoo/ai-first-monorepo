@@ -33,7 +33,7 @@ import glob
 import re
 import subprocess
 import sys
-from typing import Dict, List, Set, Tuple, Union
+from typing import Dict, List, Optional, Set, Tuple, Union
 
 # Ensure script can locate base validator
 current_dir = os.path.dirname(os.path.abspath(__file__))
@@ -163,6 +163,7 @@ class LockValidator(BaseAgenticValidator):
         self.plan_dirs: Dict[str, Set[str]] = {}  # plan id -> keys locked as directories
         warnings: List[str] = []
         plan_files = sorted(glob.glob(os.path.join(plans_dir, "PLAN-*.md")))
+        active: Dict[str, Tuple[str, List[object]]] = {}  # plan id -> (plan file, locked_files)
 
         for p in plan_files:
             rel_p = os.path.relpath(p, self.repo_root).replace(os.sep, "/")
@@ -185,8 +186,18 @@ class LockValidator(BaseAgenticValidator):
 
             if data.get("status") != "in_progress":
                 continue
+            active[os.path.splitext(os.path.basename(p))[0]] = (rel_p, locked_files)
 
-            plan_id = os.path.splitext(os.path.basename(p))[0]
+        entries = self.read_registry(warnings)
+        for plan_id in sorted(self.done_plans(active, entries, warnings)):
+            warnings.append(
+                f"{plan_id} is in_progress here but origin records it as done "
+                f"({lock_registry.DONE_PREFIX}{plan_id}, written by agent-finish after a squash merge); "
+                "its locks are ignored. Set it to completed in a docs PR."
+            )
+            del active[plan_id]
+
+        for plan_id, (rel_p, locked_files) in sorted(active.items()):
             keys = plan_keys.setdefault(plan_id, {})
             dirs = self.plan_dirs.setdefault(plan_id, set())
             for item in locked_files:
@@ -232,7 +243,7 @@ class LockValidator(BaseAgenticValidator):
                     active_locks[key] = (clean_path, rel_p)
 
         self.check_local_overlaps(plan_keys, warnings)
-        registry_plans = self.check_registry(plan_keys, warnings)
+        registry_plans = self.check_registry(plan_keys, entries, warnings)
         warnings = [" ".join(warning.split()) for warning in warnings]  # one line each
         for warning in warnings:
             print(f"check-locks: warning: {warning}", file=sys.stderr)
@@ -276,27 +287,50 @@ class LockValidator(BaseAgenticValidator):
                 for domain in sorted(domains):
                     warnings.append(lock_registry.domain_warning(domain, plan_a, plan_b))
 
-    def check_registry(self, plan_keys: Dict[str, Dict[str, str]], warnings: List[str]) -> Set[str]:
-        """Compare local in_progress plans with origin's lock refs. Returns the registry's plan ids."""
+    def read_registry(self, warnings: List[str]) -> Optional[Dict[str, "lock_registry.RegistryEntry"]]:
+        """origin's lock refs, or None (with a warning) when there is no origin or it is unreachable."""
         if not lock_registry.has_remote(self.repo_root):
             self.metadata["registry"] = "skipped"
             warnings.append("no 'origin' remote: the lock registry was not checked.")
-            return set()
+            return None
         try:
-            entries = lock_registry.read_registry(self.repo_root)
+            return lock_registry.read_registry(self.repo_root)
         except lock_registry.RegistryUnavailable as exc:
             self.metadata["registry"] = "unavailable"
             warnings.append(f"the lock registry was not checked: {exc}")
-            return set()
         except lock_registry.RegistryError as exc:
             self.metadata["registry"] = "error"
             warnings.append(f"the lock registry was not checked (local git error): {exc}")
+        return None
+
+    def done_plans(self, active: Dict[str, Tuple[str, List[object]]],
+                   entries: Optional[Dict[str, "lock_registry.RegistryEntry"]], warnings: List[str]) -> Set[str]:
+        """Local in_progress plans that origin records as done (refs/ai-done/*, PR 55 re-review R1).
+
+        It costs one ls-remote, so it is read only when a done plan could matter: two or more
+        local plans (a collision is possible) or a plan with no registry lock (drift).
+        """
+        if entries is None or not active:
+            return set()
+        held = {e.record.plan for e in entries.values() if not e.malformed}
+        if len(active) < 2 and all(plan in held for plan in active):
+            return set()
+        try:
+            return lock_registry.read_done(self.repo_root) & set(active)
+        except lock_registry.RegistryError as exc:
+            warnings.append(f"done markers were not checked: {exc}")
+            return set()
+
+    def check_registry(self, plan_keys: Dict[str, Dict[str, str]],
+                       entries: Optional[Dict[str, "lock_registry.RegistryEntry"]], warnings: List[str]) -> Set[str]:
+        """Compare local in_progress plans with origin's lock refs. Returns the registry's plan ids."""
+        if entries is None:
             return set()
 
         self.metadata["registry"] = "ok"
         # Locks past lease + GRACE are free: lock-acquire steals them, so they only warn here.
         # The time comes from the same clock lock-acquire uses (lock_registry.lease_now).
-        now = lock_registry.lease_now(self.repo_root, ttl=0)
+        now = lock_registry.lease_now(self.repo_root)  # cached 60 s: no extra ls-remote per run
         expired = sorted(e.ref for e in entries.values()
                          if not e.malformed and lock_registry.stealable(e.record, now))
         for ref in expired:
