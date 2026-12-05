@@ -5,6 +5,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- EPIC-004: SPEC-004 (template onboarding and updates), ADR 0005 and 0006, and slice issues AIF-37 to AIF-42 (#65–#70).
 - AIF-01: Agent-task issue form and the `implement-issue` skill (#16).
 - AIF-03: `AGENTS.md` is the single source of agent instructions (#24).
 - AIF-05: Personas as native Claude Code subagents with a pinned model tier (#29).

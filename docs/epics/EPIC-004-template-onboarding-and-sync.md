@@ -1,16 +1,16 @@
 ---
 epic_id: "EPIC-004"
 title: "Onboard new repositories from the template and keep them up to date"
-status: "product_grilling" # draft | product_grilling | product_approved | in_execution | completed | cancelled
+status: "product_approved" # draft | product_grilling | product_approved | in_execution | completed | cancelled
 tier: "medium" # medium | complex  (trivial/simple work goes straight to an issue)
 appetite: "small_batch" # small_batch (max 2 weeks / 10 agent sessions) | big_batch (max 6 weeks / 30 agent sessions)
-behaviors_locked: false
+behaviors_locked: true
 owner: "Matheus"
 priority: "high" # low | medium | high | critical
 affected_domains: [".ai/scripts", ".ai/skills", ".github", "docs/guide", "Makefile"]
 dependencies: []
-product_approved_by: "" # set by a human only
-product_approved_at: "" # set by a human only
+product_approved_by: "Matheus" # set by a human only
+product_approved_at: "2026-12-05" # set by a human only
 ---
 
 # Epic: Onboard new repositories from the template and keep them up to date
@@ -381,11 +381,11 @@ Panel: Contrarian (C), Premortem (P), Simplifier (S). 1 round. 15 findings merge
 
 ## 7. Product Owner gate
 _Only a human moves `product_grilling` → `product_approved`._
-- [ ] Problem and cost of doing nothing are clear.
-- [ ] Appetite set; chosen shape fits it.
-- [ ] No-gos and rabbit holes listed.
-- [ ] Behaviors locked; no open questions.
-- [ ] Review blockers resolved or accepted in writing.
+- [x] Problem and cost of doing nothing are clear.
+- [x] Appetite set; chosen shape fits it.
+- [x] No-gos and rabbit holes listed.
+- [x] Behaviors locked; no open questions.
+- [x] Review blockers resolved or accepted in writing.
 
 ## Run journal
 - 2026-12-05T11:54Z · product-pipeline · intake · Tier medium (2 capabilities, several valid solutions, touches scripts, skills, CI and guide). Epic created. · next: discovery
@@ -394,3 +394,6 @@ _Only a human moves `product_grilling` → `product_approved`._
 - 2026-12-05T11:54Z · behaviors · example map + Gherkin · 8 rules, 22 scenarios. Not locked. 4 open questions for the Product Owner. · next: review-panel (mode product, 3 roles)
 - 2026-12-05T12:20Z · review-panel · round 1 · Contrarian, Premortem, Simplifier in parallel; 2 blockers, 9 major, 1 minor after merge; all accepted and applied. Classification count run (1.2). Now 8 rules, 20 scenarios (B-004-1..20), 4 open questions (Q1–Q4). Status set to product_grilling. · next: Product Owner answers Q1–Q4, picks the shape, locks behaviors, then sets product_approved
 - 2026-12-05T12:45Z · product-pipeline · PO decisions · Matheus answered Q1 (b), Q2 (a), Q3 (a), Q4 (a) and chose Shape A. Behaviors not locked yet; status stays product_grilling. · next: PO locks behaviors and sets product_approved; then a new session runs tech-design
+- 2026-12-05T13:00Z · product-pipeline · PO gate · Matheus approved in chat; behaviors locked; status set to product_approved. · next: tech-design
+- 2026-12-05T13:40Z · tech-design · spec · SPEC-004 written (6 slices, ADR 0005 and 0006 Proposed), tech review panel run, status tech_grilling. · next: architect gate on SPEC-004
+- 2026-12-05T14:10Z · tech-design · issues · SPEC-004 tech_approved; issues AIF-37 … AIF-42 (#65–#70) created. · next: human adds `ready`; status moves to in_execution when work starts
