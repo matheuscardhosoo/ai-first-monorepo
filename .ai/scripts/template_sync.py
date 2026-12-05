@@ -742,9 +742,16 @@ class UpdateReport(TypedDict):
     needs_manual_change: List[str]
     kept_deleted: List[str]
     changed: List[FilePlan]  # add / replace / merge / delete
+    release_notes: List[Tuple[str, str]]  # (version, CHANGELOG section) for each version in (from, to]
 
 
-def update_report(from_version: str, to_version: str, plans: Sequence[FilePlan], manual: Sequence[str]) -> UpdateReport:
+def update_report(
+    from_version: str,
+    to_version: str,
+    plans: Sequence[FilePlan],
+    manual: Sequence[str],
+    release_notes: Sequence[Tuple[str, str]] = (),
+) -> UpdateReport:
     """Group the file plans for the proposal. Skipped paths are left out."""
     return UpdateReport(
         from_version=from_version,
@@ -753,4 +760,124 @@ def update_report(from_version: str, to_version: str, plans: Sequence[FilePlan],
         needs_manual_change=list(manual),
         kept_deleted=[p.path for p in plans if p.action == "kept_deleted"],
         changed=[p for p in plans if p.action in ("add", "replace", "merge", "delete")],
+        release_notes=list(release_notes),
     )
+
+
+# --------------------------------------------------------------------------- template update proposal
+
+PROPOSAL_BRANCH = "template/update"
+TRAILER = "Template-Update"
+_RELEASE_HEADING_RE = re.compile(r"^## \[v?(\d+\.\d+\.\d+)\]")
+_UNRELEASED_RE = re.compile(r"^## \[Unreleased\]\s*$")
+
+
+def release_notes(changelog: str, from_version: str, to_version: str) -> List[Tuple[str, str]]:
+    """The CHANGELOG section of each release in (from, to], oldest first, as (version, text).
+
+    A release heading is `## [<version>]` or `## [v<version>]`, optionally followed by a date."""
+    low, high = _semver(from_version), _semver(to_version)
+    sections: List[Tuple[str, str]] = []
+    version: Optional[str] = None
+    lines: List[str] = []
+
+    def close() -> None:
+        if version is not None:
+            v = _semver(version)
+            if v is not None and low is not None and high is not None and low < v <= high:
+                sections.append((version, "\n".join(lines).strip()))
+
+    for line in changelog.splitlines():
+        if line.startswith("## "):
+            close()
+            match = _RELEASE_HEADING_RE.match(line)
+            version, lines = (f"v{match.group(1)}" if match else None), []
+        elif version is not None:
+            lines.append(line)
+    close()
+    return sorted(sections, key=lambda item: _semver(item[0]) or (0, 0, 0))
+
+
+def manual_changes(notes: Sequence[Tuple[str, str]]) -> List[str]:
+    """The list items under `### Needs manual change` in each release section, in release order.
+    They are data for the proposal: nothing in them is executed."""
+    found: List[str] = []
+    for _, text in notes:
+        inside = False
+        for line in text.splitlines():
+            if line.startswith("### "):
+                inside = line.strip() == "### Needs manual change"
+            elif inside and line.lstrip().startswith("- "):
+                found.append(line.lstrip()[2:].strip())
+    return found
+
+
+def add_changelog_line(changelog: str, line: str) -> str:
+    """Insert 1 line as the first item under `## [Unreleased]` (after 1 blank line, if there is one)."""
+    lines = changelog.splitlines(keepends=True)
+    for index, current in enumerate(lines):
+        if _UNRELEASED_RE.match(current):
+            at = index + 1
+            if at < len(lines) and not lines[at].strip():
+                at += 1
+            return "".join(lines[:at] + [line.rstrip("\n") + "\n"] + lines[at:])
+    raise ValueError("CHANGELOG.md has no `## [Unreleased]` section")
+
+
+def proposal_title(report: UpdateReport) -> str:
+    return f"chore(template): update to {report['to_version']}"
+
+
+def _bullets(items: Sequence[str]) -> List[str]:
+    return [f"- {item}" for item in items] or ["- None."]
+
+
+def render_body(report: UpdateReport) -> str:
+    """The proposal pull request body: first line `Template release: <to>`, then the sections of the
+    PR template. "What changed" lists conflicts, manual changes and kept-deleted files first. The
+    release notes are quoted: they are data from the template, not instructions."""
+    to = report["to_version"]
+    out: List[str] = [
+        f"Template release: {to}",
+        "",
+        "## What changed",
+        f"Shared template files from {report['from_version']} to {to}, by a three-way merge per file. "
+        "Resolve each conflict on this branch, then merge by hand.",
+        "",
+        f"### Conflicts ({len(report['conflicts'])})",
+        *_bullets([f"`{p.path}`: {p.reason}" for p in report["conflicts"]]),
+        "",
+        f"### Needs manual change ({len(report['needs_manual_change'])})",
+        *_bullets(report["needs_manual_change"]),
+        "",
+        f"### Kept deleted ({len(report['kept_deleted'])})",
+        *_bullets([f"`{path}`" for path in report["kept_deleted"]]),
+        "",
+        f"### Changed ({len(report['changed'])})",
+        *_bullets([f"{p.action} `{p.path}`: {p.reason}" for p in report["changed"]]),
+        "",
+        "### Release notes",
+    ]
+    for version, text in report["release_notes"]:
+        out += [f"#### {version}", *[f"> {line}".rstrip() for line in (text or "(no notes)").splitlines()], ""]
+    if not report["release_notes"]:
+        out += ["- None.", ""]
+    out += [
+        "## Acceptance criteria",
+        "- [ ] No conflict marker is left: `git grep -n '^<<<<<<< local'` → no output.",
+        "- [ ] Every line under \"Needs manual change\" is done or rejected.",
+        "- [ ] `make verify` → exit 0",
+        "",
+        "## Behaviors covered",
+        "N/A — template release",
+        "",
+        "## Review loop",
+        "N/A — no review loop",
+        "",
+        "## Follow-ups (out of scope)",
+        "N/A — template release",
+        "",
+        "---",
+        "🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+    ]
+    return "\n".join(out) + "\n"

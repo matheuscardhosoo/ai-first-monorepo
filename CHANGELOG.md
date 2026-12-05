@@ -5,6 +5,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- AIF-42: `make template-update` commits the plan to `template/update` and opens or refreshes 1 pull request with the release notes; `check-pr-body --branch template/update` accepts `Template release: v<version>`.
 - AIF-41: `make template-update DRY_RUN=1` finds the latest template release and prints a per-file three-way merge plan for shared files: local changes kept, conflicts listed first.
 - AIF-40: `make onboard` writes the product identity into shared and starter files, splits eval questions into shared and product files, and ends with `make index-context`, `make eval-accept` and a green `make verify`.
 - AIF-39: `make onboard` deletes the example domains and template history after a preview, and refuses a dirty tree, missing answers and a second run (#67).

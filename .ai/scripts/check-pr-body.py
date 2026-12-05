@@ -3,8 +3,11 @@
 PR body checker (behavior @B-003-10).
 
 Usage:
-  check-pr-body.py <body.md>                      check one PR body against .ai/templates/06-pull-request.md
+  check-pr-body.py <body.md> [--branch <b>]       check one PR body against .ai/templates/06-pull-request.md
   check-pr-body.py --check-template-sync [--root] check .github/pull_request_template.md equals the template
+
+The first line is `Closes #<n>`. Only on the template update branch (`--branch template/update`)
+may it be `Template release: v<major>.<minor>.<patch>` instead: that pull request has no issue.
 
 Prints a JSON report {"status": "PASS"|"FAIL", "violations": [...]} and exits 1 on any violation.
 Stdlib only.
@@ -29,6 +32,8 @@ SECTIONS = (
 FOOTER = "🤖 Generated with [Claude Code](https://claude.com/claude-code)"
 SESSION_LINK = "claude.ai/code/session"
 CLOSES_RE = re.compile(r"^Closes #\S+\s*$")
+TEMPLATE_UPDATE_BRANCH = "template/update"
+TEMPLATE_RELEASE_RE = re.compile(r"^Template release: v\d+\.\d+\.\d+\s*$")
 NA_RE = re.compile(r"^N/A\s+[—–-]+\s+\S")
 
 Violation = Dict[str, object]
@@ -41,13 +46,15 @@ def _violation(message: str, fix: str, line: Optional[int] = None) -> Violation:
     return item
 
 
-def check_body(text: str) -> List[Violation]:
-    """Return every way `text` differs from the PR body template. Empty list = valid."""
+def check_body(text: str, branch: Optional[str] = None) -> List[Violation]:
+    """Return every way `text` differs from the PR body template. Empty list = valid.
+    `branch` is the PR head branch; it matters only for the template update proposal."""
     lines = text.splitlines()
     violations: List[Violation] = []
 
     first = next((ln for ln in lines if ln.strip()), "")
-    if not CLOSES_RE.match(first.strip()):
+    release_ok = branch == TEMPLATE_UPDATE_BRANCH and bool(TEMPLATE_RELEASE_RE.match(first.strip()))
+    if not CLOSES_RE.match(first.strip()) and not release_ok:
         violations.append(_violation("The first line must be `Closes #<n>`.", "Start the body with `Closes #<issue>`."))
 
     positions: Dict[str, int] = {}
@@ -124,6 +131,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("body", nargs="?", help="Path to the PR body markdown file")
     parser.add_argument("--check-template-sync", action="store_true", help="Check the GitHub template copy")
     parser.add_argument("--root", default=None, help="Repository root (default: this repo)")
+    parser.add_argument("--branch", default=None, help="PR head branch; template/update allows `Template release: v<semver>`")
     args = parser.parse_args(argv)
 
     if args.check_template_sync:
@@ -138,7 +146,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     else:
         target = args.body
         with open(args.body, "r", encoding="utf-8") as f:
-            violations = check_body(f.read())
+            violations = check_body(f.read(), branch=args.branch)
 
     report = {"status": "FAIL" if violations else "PASS", "target": target, "violations": violations}
     print(json.dumps(report, indent=2, ensure_ascii=False))

@@ -378,12 +378,12 @@ class DryRunTest(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("commit or discard", result.stderr)
 
-    def test_without_dry_run_changes_nothing(self) -> None:
+    def test_proposal_without_origin_changes_nothing(self) -> None:
         self.release("v0.2.0", {"docs/added.md": "added\n"})
         head = _git(self.product, "rev-parse", "HEAD")
         result = self.run_update(dry_run=False)
         self.assertEqual(result.returncode, 1)
-        self.assertIn("DRY_RUN=1", result.stderr)
+        self.assertIn("origin", result.stderr)
         self.assert_product_unchanged(head)
 
     def test_unreachable_template_names_the_url(self) -> None:

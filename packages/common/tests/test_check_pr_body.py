@@ -100,6 +100,34 @@ class CheckBodyTest(unittest.TestCase):
             self.assertEqual(check_pr_body.check_body(f.read()), [])
 
 
+TEMPLATE_RELEASE = VALID.replace("Closes #43\n\nStacked on #42. Merge that first.\n", "Template release: v0.3.0\n")
+
+
+class TemplateReleaseTest(unittest.TestCase):
+    """The template update proposal starts with `Template release: v<semver>` instead of `Closes #<n>`."""
+
+    def test_accepted_only_for_the_proposal_branch(self):
+        self.assertEqual(check_pr_body.check_body(TEMPLATE_RELEASE, branch="template/update"), [])
+        for branch in (None, "aif-1-x", "template/updates"):
+            self.assertIn("Closes #", messages(check_pr_body.check_body(TEMPLATE_RELEASE, branch=branch)))
+
+    def test_version_must_be_semver(self):
+        body = TEMPLATE_RELEASE.replace("v0.3.0", "latest")
+        self.assertNotEqual(check_pr_body.check_body(body, branch="template/update"), [])
+
+    def test_closes_line_still_passes_on_the_proposal_branch(self):
+        self.assertEqual(check_pr_body.check_body(VALID, branch="template/update"), [])
+
+    def test_main_takes_the_branch(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = os.path.join(root, "b.md")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(TEMPLATE_RELEASE)
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(check_pr_body.main([path, "--branch", "template/update"]), 0)
+                self.assertEqual(check_pr_body.main([path]), 1)
+
+
 class MainTest(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

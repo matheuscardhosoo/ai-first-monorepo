@@ -93,7 +93,7 @@ onboard: ## Turn a new copy of the template into your repository (usage: make on
 	@python3 .ai/scripts/onboard.py
 
 .PHONY: template-update
-template-update: ## Plan the update to the latest template release (usage: make template-update DRY_RUN=1 [TEMPLATE_URL=<url or path>]; only the dry run exists)
+template-update: ## Propose the latest template release as 1 pull request on template/update (usage: make template-update [DRY_RUN=1] [TEMPLATE_URL=<url or path>])
 	@# make exports command-line variables, so the script reads DRY_RUN and TEMPLATE_URL from its environment.
 	@python3 .ai/scripts/template-update.py
 
@@ -106,9 +106,9 @@ release-check: ## Fail unless every workflow run of the origin/master HEAD is gr
 	@python3 .ai/scripts/release-check.py
 
 .PHONY: check-pr-body
-check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file>)
+check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file> [BRANCH=<head branch>])
 	@if [ -z "$(BODY)" ]; then echo "Error: BODY variable not set. E.g. make check-pr-body BODY=/tmp/body.md"; exit 2; fi
-	@python3 .ai/scripts/check-pr-body.py "$(BODY)"
+	@python3 .ai/scripts/check-pr-body.py "$(BODY)" $(if $(BRANCH),--branch "$(BRANCH)")
 
 .PHONY: nightly-queue
 nightly-queue: ## Print the nightly work queue as JSON (needs gh + origin; not part of verify)
