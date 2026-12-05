@@ -106,9 +106,9 @@ release-check: ## Fail unless every workflow run of the origin/master HEAD is gr
 	@python3 .ai/scripts/release-check.py
 
 .PHONY: check-pr-body
-check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file>)
+check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file> [BRANCH=<head branch>])
 	@if [ -z "$(BODY)" ]; then echo "Error: BODY variable not set. E.g. make check-pr-body BODY=/tmp/body.md"; exit 2; fi
-	@python3 .ai/scripts/check-pr-body.py "$(BODY)"
+	@python3 .ai/scripts/check-pr-body.py "$(BODY)" $(if $(BRANCH),--branch "$(BRANCH)")
 
 .PHONY: nightly-queue
 nightly-queue: ## Print the nightly work queue as JSON (needs gh + origin; not part of verify)

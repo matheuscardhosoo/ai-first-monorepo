@@ -158,6 +158,7 @@
       "packages/common/tests/test_template_map.py",
       "packages/common/tests/test_template_rewrite.py",
       "packages/common/tests/test_template_update_plan.py",
+      "packages/common/tests/test_template_update_proposal.py",
       "packages/context-router/AGENTS.md",
       "packages/context-router/README.md",
       "packages/context-router/context_router/__init__.py",

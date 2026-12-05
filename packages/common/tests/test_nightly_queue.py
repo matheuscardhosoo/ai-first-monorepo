@@ -321,5 +321,17 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(nightly_queue.paths_in_body(body), {".ai/scripts/x.py"})
 
 
+
+class TemplateUpdateTest(unittest.TestCase):
+    def test_template_update_pull_request_without_issue_is_not_queued(self):
+        fixture = Fixture()
+        fixture.heads.add("template/update")
+        fixture.pulls.append({"number": 950, "head": {"ref": "template/update"}, "base": {"ref": "master"},
+                              "title": "chore(template): update to v0.3.0", "body": "Template release: v0.3.0"})
+        fixture.add(_issue(5, 45))
+        queue = fixture.run()
+        self.assertEqual([entry["issue"] for entry in queue], [5])
+        self.assertNotIn("template/update", [entry["branch"] for entry in queue])
+
 if __name__ == "__main__":
     unittest.main()
