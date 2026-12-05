@@ -393,7 +393,7 @@ def at(text):
 
 
 class LeaseTest(OriginTestCase):
-    """AIF-22: lease, heartbeat and steal, with an injected clock."""
+    """Lease, heartbeat and steal, with an injected clock."""
 
     START = "2026-12-04T10:00:00Z"  # lease_until is 14:00:00Z
 
@@ -477,7 +477,7 @@ class StateTest(unittest.TestCase):
                     f.write("PLAN-WORKTREE-01\n")
                 self.assertEqual(lock_registry.current_plan(root), "PLAN-WORKTREE-01")
 
-    """AIF-22: `make locks` states live | expiring | expired | orphan."""
+    """`make locks` states live | expiring | expired | orphan."""
 
     def record(self, lease_until="2026-12-04T14:00:00Z"):
         return lock_registry.LockRecord(
@@ -499,7 +499,7 @@ class StateTest(unittest.TestCase):
 
 
 class RegistryTimeTest(unittest.TestCase):
-    """AIF-22 / F8: the lease is compared with the registry's time, not the local clock."""
+    """The lease is compared with the registry's time, not the local clock."""
 
     TRACE = (
         "18:00:00.000000 http.c:756  <= Recv header, 0000000017 bytes (0x00000011)\n"
@@ -537,7 +537,7 @@ class RegistryTimeTest(unittest.TestCase):
 
 
 class LeaseCliTest(OriginTestCase):
-    """AIF-22: make agent-heartbeat, make locks and make unlock as commands."""
+    """make agent-heartbeat, make locks and make unlock as commands."""
 
     def write_plan(self, repo, plan_id, paths):
         plans = os.path.join(repo, "docs", "plans")
@@ -633,7 +633,7 @@ class LeaseCliTest(OriginTestCase):
 
 
 class OverlapTest(OriginTestCase):
-    """AIF-24: directory locks, domain warnings and public-contract conflicts (SPEC-AIF-12 section 3)."""
+    """Directory locks, domain warnings and public-contract conflicts."""
 
     T = "2026-12-04T10:00:00Z"
 
@@ -723,7 +723,7 @@ class OverlapTest(OriginTestCase):
 
 
 class ConflictsForTest(OriginTestCase):
-    """conflicts_for: other plans' locks that cover the given paths (SPEC-AIF-12 F6, F10)."""
+    """conflicts_for: other plans' locks that cover the given paths."""
 
     def conflicts(self, paths, own, **kwargs):
         return lock_registry.conflicts_for(paths, own, repo=self.b, ttl=0, **kwargs)
@@ -823,7 +823,7 @@ def _commit_all(cwd, message):
 
 
 class LockAdoptTest(OriginTestCase):
-    """make lock-adopt: in_progress plans on origin's branches get registry locks once (SPEC-AIF-12 S6)."""
+    """make lock-adopt: in_progress plans on origin's branches get registry locks once."""
 
     def setUp(self):
         super().setUp()
@@ -860,9 +860,9 @@ class LockAdoptTest(OriginTestCase):
 
     def test_live_plan_on_master_is_adopted(self):
         """PR 55 re-review R3: docs plans are committed straight to master and are live work."""
-        self.commit_plan_on_master("PLAN-DOCS-01", ["docs/guide/a.md"])
+        self.commit_plan_on_master("PLAN-GUIDE-01", ["docs/guide/a.md"])
         report = self.adopt()
-        self.assertEqual(report.adopted.get("PLAN-DOCS-01"), ["docs/guide/a.md"])
+        self.assertEqual(report.adopted.get("PLAN-GUIDE-01"), ["docs/guide/a.md"])
 
     def test_done_plan_on_master_is_not_adopted(self):
         """PR 55 re-review R1/R3: a squash-merged plan marked done is not re-locked."""

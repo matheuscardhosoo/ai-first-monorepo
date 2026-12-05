@@ -5,6 +5,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- AIF-38 (part 2): `make check-template` fails when a shared or kept starter file cites a template history id or holds the issue prefix in another form than `<PREFIX>-NN`; docs and packages cite none (#66).
 - AIF-38 (part 1): Shared `.ai/` scripts, skills, hooks and Makefile cite no template history id, and `nightly-queue.py` reads the issue prefix from `project.json` (#66).
 - AIF-37: Template file map `.ai/template-sync/files.json`, project identity, `make check-template` (in `verify`), `make release-check`, and repository facts moved to `docs/ops/repository.md` (#65).
 - EPIC-004: SPEC-004 (template onboarding and updates), ADR 0005 and 0006, and slice issues AIF-37 to AIF-42 (#65–#70).

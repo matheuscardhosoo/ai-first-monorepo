@@ -1,4 +1,4 @@
-"""Offline tests for the real-agent A/B harness (AIF-10).
+"""Offline tests for the real-agent A/B harness.
 
 No test runs a real agent: the runner is injected, and ab_run.sh is driven
 with a stub `claude` on PATH.

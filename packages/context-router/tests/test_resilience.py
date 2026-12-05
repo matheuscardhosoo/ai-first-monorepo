@@ -22,7 +22,7 @@ class TestResilienceFeatures(unittest.TestCase):
         self.fixture.cleanup()
 
     def test_opt_in_root_governance(self):
-        """Verify root governance is pinned to the top when the caller asks for it (AIF-07: opt-in)."""
+        """Verify root governance is pinned to the top when the caller asks for it (opt-in)."""
         queries = [
             "Where is the auth middleware?",
             "Configure PostgreSQL connection pool",

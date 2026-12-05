@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-38-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/66"
 epic_id: "EPIC-004"
 spec_id: "SPEC-004"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-worker-aif-38"
 created_at: "2026-12-05T20:00:00Z"
 last_checkpoint: "2026-12-05T20:00:00Z"
@@ -199,7 +199,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue #66 has the `ready` label; EPIC-004 `product_approved`, SPEC-004 `tech_approved`.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified: `template_sync.resolve_path`, `BaseAgenticValidator.add_violation(file, message, fix, line)`, `--root`.
 
 ## 2. Locks
@@ -223,11 +223,11 @@ locked_files:
 | AC append `SPEC-<PREFIX>-12` to release SKILL.md → exit 1 | command | — |
 
 ## 4. Steps
-- [ ] **Step 1:** history id set + citation finder in `template_sync.py` — verify: `python3 -m pytest packages/common/tests/test_template_history.py -q`
-- [ ] **Step 2:** scan shared and kept starter files in `check-template.py` — verify: same
-- [ ] **Step 3:** fix every reported line — verify: `make check-template`
-- [ ] **Step 4:** guide links to template ADRs pinned to a release tag (Q-T1 (a))
-- [ ] **Step 5:** 1 CHANGELOG line
+- [x] **Step 1:** history id set + citation finder in `template_sync.py` — verify: `python3 -m pytest packages/common/tests/test_template_history.py -q`
+- [x] **Step 2:** scan shared and kept starter files in `check-template.py` — verify: same
+- [x] **Step 3:** fix every reported line — verify: `make check-template`
+- [x] **Step 4:** guide links to template ADRs pinned to a release tag (Q-T1 (a))
+- [x] **Step 5:** 1 CHANGELOG line
 
 ## 5. Rollback
 ```bash
@@ -236,3 +236,5 @@ git checkout origin/master -- <locked paths>
 
 ## Run journal
 - 2026-12-05T20:00:00Z · implement-issue · plan · branch aif-38-history-ids from origin/master in this worktree (no second worktree). · next: tests
+- 2026-12-05T21:30Z · implement-issue · steps 1–5 · test_template_history.py red (11 failed) then green; `make check-template` listed 177 citations in 58 files, all fixed; `make verify` exit 0. Step 4: the guide links to no template ADR, so no link needed pinning. · next: PR
+- 2026-12-05T21:45Z · implement-issue · split · diff ~680 lines (> 300), so 2 PRs. Part 1 (`.ai/` + root citations, nightly-queue prefix) goes first because the check cannot be green while docs/ and packages/ still cite ids; part 2 (check, test, docs/, packages/) stacks on it. · next: human review

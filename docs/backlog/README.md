@@ -1,4 +1,4 @@
-# AIF roadmap backlog (source for GitHub issues)
+# Roadmap backlog (source for GitHub issues)
 
 Self-contained issue bodies for the AI-first hardening roadmap (review of this repo against colbymchenry/codegraph, 2026-12-03).
 

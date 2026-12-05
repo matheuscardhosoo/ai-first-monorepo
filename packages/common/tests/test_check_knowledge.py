@@ -26,7 +26,7 @@ check_knowledge = _load_module()
 def entry(number: int, enforced: bool = True) -> str:
     lines = [
         f"### R-{number:03d} — Rule {number}",
-        "- Learned: 2026-12-03 (AIF-02)",
+        "- Learned: 2026-12-03 (XYZ-02)",
         "- Evidence: something failed.",
         "- Rule: do the thing.",
     ]
@@ -42,7 +42,7 @@ class CheckKnowledgeTest(unittest.TestCase):
         self.write("AGENTS.md", "# Root\n")
         self.write("Makefile", "verify:\n")
         self.write("docs/knowledge/lessons-learned.md", "# Lessons\n\n" + entry(1) + entry(2))
-        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n- AIF-02: gates fail.\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n- XYZ-02: gates fail.\n")
 
     def tearDown(self) -> None:
         self._tmp.cleanup()

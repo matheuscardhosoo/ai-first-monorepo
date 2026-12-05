@@ -2,7 +2,7 @@
 
 Stdlib only. Input is the JSONL the CLI prints; output is a RunMetrics.
 
-Counting rules (AIF-10):
+Counting rules:
 - Tokens are summed over **unique** assistant `message.id`s. The CLI prints one
   event per content block, and each repeats the message's usage, so a message
   is counted once (per-field maximum over its events). `result.usage` is not

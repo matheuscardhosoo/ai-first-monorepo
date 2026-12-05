@@ -21,6 +21,7 @@ def _load_module():
 
 
 nightly_queue = _load_module()
+P = nightly_queue.ISSUE_PREFIX
 
 NOW = dt.datetime(2026, 12, 5, 6, 45, tzinfo=dt.timezone.utc)
 
@@ -32,7 +33,7 @@ def _iso(minutes_ago):
 def _issue(number, aif, title="Do a thing", body="", labels=("ready",)):
     return {
         "number": number,
-        "title": f"AIF-{aif}: {title}",
+        "title": f"{P}-{aif}: {title}",
         "body": body,
         "labels": [{"name": name} for name in labels],
     }
@@ -96,42 +97,42 @@ class StateTest(unittest.TestCase):
     def test_no_branch_is_new(self):
         entry = self._state()
         self.assertEqual(entry["state"], "NEW")
-        self.assertEqual(entry["branch"], "aif-40-do-a-thing")
+        self.assertEqual(entry["branch"], f"{P.lower()}-40-do-a-thing")
         self.assertTrue(entry["reason"])
 
     def test_recent_checkpoint_is_live(self):
-        entry = self._state("aif-40-x", _plan(checkpoint_minutes_ago=10))
+        entry = self._state(f"{P.lower()}-40-x", _plan(checkpoint_minutes_ago=10))
         self.assertEqual(entry["state"], "LIVE")
         self.assertIsNone(entry["order"])
 
     def test_old_checkpoint_is_stalled(self):
-        entry = self._state("aif-40-x", _plan(checkpoint_minutes_ago=45, resume_count=1))
+        entry = self._state(f"{P.lower()}-40-x", _plan(checkpoint_minutes_ago=45, resume_count=1))
         self.assertEqual(entry["state"], "STALLED")
         self.assertEqual(entry["order"], 1)
-        self.assertEqual(entry["branch"], "aif-40-x")
+        self.assertEqual(entry["branch"], f"{P.lower()}-40-x")
 
     def test_branch_without_plan_is_stalled(self):
-        entry = self._state("aif-40-x", None)
+        entry = self._state(f"{P.lower()}-40-x", None)
         self.assertEqual(entry["state"], "STALLED")
 
     def test_completed_plan_is_done(self):
-        entry = self._state("aif-40-x", _plan(status="completed"))
+        entry = self._state(f"{P.lower()}-40-x", _plan(status="completed"))
         self.assertEqual(entry["state"], "DONE")
         self.assertIsNone(entry["order"])
 
     def test_failed_plan_is_failed(self):
-        entry = self._state("aif-40-x", _plan(status="failed"))
+        entry = self._state(f"{P.lower()}-40-x", _plan(status="failed"))
         self.assertEqual(entry["state"], "FAILED")
         self.assertIsNone(entry["order"])
 
     def test_resume_count_three_needs_human(self):
-        entry = self._state("aif-40-x", _plan(checkpoint_minutes_ago=90, resume_count=3))
+        entry = self._state(f"{P.lower()}-40-x", _plan(checkpoint_minutes_ago=90, resume_count=3))
         self.assertEqual(entry["state"], "NEEDS-HUMAN")
         self.assertIsNone(entry["order"])
         self.assertIn("resume", entry["reason"])
 
     def test_resume_count_two_still_resumes(self):
-        entry = self._state("aif-40-x", _plan(checkpoint_minutes_ago=90, resume_count=2))
+        entry = self._state(f"{P.lower()}-40-x", _plan(checkpoint_minutes_ago=90, resume_count=2))
         self.assertEqual(entry["state"], "STALLED")
 
     def test_needs_human_label(self):
@@ -141,7 +142,7 @@ class StateTest(unittest.TestCase):
     def test_output_fields(self):
         entry = self._state()
         self.assertEqual(set(entry), {"issue", "id", "state", "branch", "base", "order", "reason"})
-        self.assertEqual(entry["id"], "AIF-40")
+        self.assertEqual(entry["id"], f"{P}-40")
 
     def test_pull_requests_in_issue_list_are_ignored(self):
         fx = Fixture()
@@ -159,7 +160,7 @@ class OrderTest(unittest.TestCase):
                   "- round 2 · MRS 82.5 · FIX · F1 fixed, F2 open\n")
         fx = Fixture()
         fx.add(_issue(41, 41))
-        fx.add(_issue(40, 40), branch="aif-40-x",
+        fx.add(_issue(40, 40), branch=f"{P.lower()}-40-x",
                plan=_plan(status="completed", extra_body=rounds), pr_base="master")
         q = _by_issue(fx.run())
         self.assertEqual(q[40]["state"], "LOOP-OPEN")
@@ -168,14 +169,14 @@ class OrderTest(unittest.TestCase):
 
     def test_finished_loop_is_done(self):
         rounds = "## Review rounds\n- round 1 · MRS 95.0 · READY · F1 fixed\n"
-        fx = Fixture().add(_issue(40, 40), branch="aif-40-x",
+        fx = Fixture().add(_issue(40, 40), branch=f"{P.lower()}-40-x",
                            plan=_plan(status="completed", extra_body=rounds), pr_base="master")
         self.assertEqual(fx.run()[0]["state"], "DONE")
 
     def test_stalled_before_new(self):
         fx = Fixture()
         fx.add(_issue(5, 5))
-        fx.add(_issue(40, 40), branch="aif-40-x", plan=_plan(checkpoint_minutes_ago=60))
+        fx.add(_issue(40, 40), branch=f"{P.lower()}-40-x", plan=_plan(checkpoint_minutes_ago=60))
         q = _by_issue(fx.run())
         self.assertLess(q[40]["order"], q[5]["order"])
 
@@ -196,7 +197,7 @@ class OrderTest(unittest.TestCase):
 
     def test_dependency_by_aif_id(self):
         fx = Fixture()
-        fx.add(_issue(10, 30, body="Depends on AIF-31 and AIF-99."))
+        fx.add(_issue(10, 30, body=f"Depends on {P}-31 and {P}-99."))
         fx.add(_issue(12, 31))
         q = _by_issue(fx.run())
         self.assertLess(q[12]["order"], q[10]["order"])
@@ -268,16 +269,16 @@ class BaseTest(unittest.TestCase):
 
     def test_plan_locked_files_used_for_existing_branch(self):
         fx = Fixture()
-        fx.add(_issue(10, 30), branch="aif-30-x",
+        fx.add(_issue(10, 30), branch=f"{P.lower()}-30-x",
                plan=_plan(checkpoint_minutes_ago=60, locked=["packages/a/x.py"]))
         fx.add(_issue(11, 31, body=_files_body("packages/a/x.py")))
         q = _by_issue(fx.run())
-        self.assertEqual(q[11]["base"], "aif-30-x")
+        self.assertEqual(q[11]["base"], f"{P.lower()}-30-x")
 
     def test_existing_pr_keeps_its_base(self):
-        fx = Fixture().add(_issue(10, 30), branch="aif-30-x",
-                           plan=_plan(checkpoint_minutes_ago=60), pr_base="aif-29-y")
-        self.assertEqual(fx.run()[0]["base"], "aif-29-y")
+        fx = Fixture().add(_issue(10, 30), branch=f"{P.lower()}-30-x",
+                           plan=_plan(checkpoint_minutes_ago=60), pr_base=f"{P.lower()}-29-y")
+        self.assertEqual(fx.run()[0]["base"], f"{P.lower()}-29-y")
 
     def test_stack_depth_limited_to_two(self):
         fx = Fixture()
@@ -306,10 +307,10 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(nightly_queue.paths_in_body(body), {".ai/scripts/x.py", "Makefile"})
 
     def test_dependency_phrasings(self):
-        self.assertEqual(nightly_queue.dependencies("Depends on: AIF-22. Spec: SPEC-AIF-12 slice S3. Refs #12."),
-                         ["AIF-22"])
-        self.assertEqual(nightly_queue.dependencies("Depends on: #45 (AIF-29), #48 (AIF-30). Spec: S5."),
-                         ["#45", "AIF-29", "#48", "AIF-30"])
+        self.assertEqual(nightly_queue.dependencies(f"Depends on: {P}-22. Spec: SPEC-{P}-NN slice S3. Refs #12."),
+                         [f"{P}-22"])
+        self.assertEqual(nightly_queue.dependencies(f"Depends on: #45 ({P}-29), #48 ({P}-30). Spec: S5."),
+                         ["#45", f"{P}-29", "#48", f"{P}-30"])
         self.assertEqual(nightly_queue.dependencies("Run after #12 merges; see #99 later."), ["#12"])
         self.assertEqual(nightly_queue.dependencies("No links here, see #5."), [])
 

@@ -149,6 +149,7 @@
       "packages/common/tests/test_review_loop_next.py",
       "packages/common/tests/test_review_score.py",
       "packages/common/tests/test_sync_mcp_configs.py",
+      "packages/common/tests/test_template_history.py",
       "packages/common/tests/test_template_map.py",
       "packages/context-router/AGENTS.md",
       "packages/context-router/README.md",

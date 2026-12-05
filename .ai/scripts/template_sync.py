@@ -1,16 +1,20 @@
-"""Pure core of template onboarding and template updates (SPEC-004, ADR 0005).
+"""Pure core of template onboarding and template updates (ADR 0005, ADR 0006).
 
 No I/O: callers read files, run git or gh, and pass plain data in. Python 3.9+, stdlib only.
 
-This slice (AIF-37) holds:
+The file-map slice holds:
 - the file map: parse and validate, resolve a path (longest entry wins), report unmapped paths and ties;
 - the project identity: parse and validate;
 - release readiness: may a release be drafted from the origin/master HEAD commit?
+
+The history-id slice adds:
+- the history id set, read from the file names of the history group;
+- citations of those ids, of `<PREFIX>-<digits>`, and of the prefix in any other form, per line.
 """
 
 import re
 from dataclasses import dataclass, field
-from typing import Dict, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
+from typing import AbstractSet, Dict, FrozenSet, Iterable, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
 
 Group = Literal["shared", "starter", "example", "history"]
 GROUPS: Tuple[str, ...] = ("shared", "starter", "example", "history")
@@ -24,7 +28,7 @@ DESCRIPTION_MAX = 200
 
 
 class FileMapError(ValueError):
-    """The file map or project identity breaks the SPEC-004 2.3 contract. The message lists every problem."""
+    """The file map or project identity breaks the ADR 0005 contract. The message lists every problem."""
 
 
 class FileMap(TypedDict):
@@ -266,3 +270,57 @@ def release_readiness(
     if not check_template_passed:
         reasons.append("make check-template failed")
     return ReleaseDecision(ok=not reasons, reasons=reasons)
+
+
+# --------------------------------------------------------------------------- history ids
+
+# The upper-case head of a history file name: EPIC-<NNN>, SPEC-<PREFIX>-NN, PLAN-<PREFIX>-NN-01, INC-<date>.
+HISTORY_ID_RE = re.compile(r"^[A-Z]+(?:-(?:[A-Z][A-Z0-9]*|\d+))+")
+CitationKind = Literal["history_id", "prefix_form"]
+
+
+def history_ids(paths: Iterable[str]) -> FrozenSet[str]:
+    """The ids of history files: the upper-case head of each file name, when it holds a digit.
+
+    README.md and ADR numbers (0005-...) give no id."""
+    ids = set()
+    for path in paths:
+        match = HISTORY_ID_RE.match(path.rsplit("/", 1)[-1])
+        if match and any(ch.isdigit() for ch in match.group(0)):
+            ids.add(match.group(0))
+    return frozenset(ids)
+
+
+@dataclass(frozen=True)
+class Citation:
+    line: int
+    text: str
+    kind: CitationKind
+
+
+def find_citations(text: str, ids: AbstractSet[str], prefix: str) -> List[Citation]:
+    """Every history id, every `<prefix>-<digits>`, and every other form of the prefix, per line.
+
+    The only allowed form of the prefix is the placeholder `<prefix>-NN` (also inside `PLAN-<prefix>-NN-01`).
+    Matches are whole tokens: not preceded or followed by a letter or digit. Case-sensitive."""
+    edge, tail = r"(?<![A-Za-z0-9])", r"(?![A-Za-z0-9])"
+    alternatives = [re.escape(i) for i in sorted(ids, key=len, reverse=True)] + [re.escape(prefix) + r"-\d+"]
+    id_re = re.compile(edge + "(?:" + "|".join(alternatives) + ")" + tail)
+    prefix_re = re.compile(edge + re.escape(prefix) + tail)
+    placeholder_re = re.compile(r"-NN" + tail)
+    form_re = re.compile(re.escape(prefix) + r"[^\s\"'`),;:]*")
+    found: List[Citation] = []
+    for number, line in enumerate(text.splitlines(), 1):
+        spans = []
+        for match in id_re.finditer(line):
+            spans.append(match.span())
+            found.append(Citation(line=number, text=match.group(0), kind="history_id"))
+        for match in prefix_re.finditer(line):
+            if any(start <= match.start() < end for start, end in spans):
+                continue
+            if placeholder_re.match(line, match.end()):
+                continue
+            form = form_re.match(line, match.start())
+            assert form is not None
+            found.append(Citation(line=number, text=form.group(0), kind="prefix_form"))
+    return found

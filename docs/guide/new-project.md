@@ -49,10 +49,7 @@ find docs/epics docs/specs docs/plans docs/evals docs/rca -type f ! -name README
 2. **Create your domains.** One folder per deployable thing in `apps/`, one per shared piece in `packages/`. Each one gets:
    - a manifest (`package.json`, `pyproject.toml`, `go.mod` or `Cargo.toml`), so `make test` finds it;
    - an `AGENTS.md` of max 2,500 bytes: what the domain does, its public contract, what it may depend on, and its local rules. Copy the style of `packages/context-router/AGENTS.md`.
-3. **Edit the guide.** Change the repository name in `docs/_config.yml` and the GitHub links in `docs/index.md`, `docs/guide/` and the root `README.md`. Then remove the lines that point to this project's own history, which step 2 deleted:
-   - the "Night mode" section at the end of `docs/guide/lifecycle.md` (it links to EPIC-003);
-   - the last sentence of "Lock before you edit" in `docs/guide/how-it-works.md` (it links to SPEC-AIF-12);
-   - the "Known gaps" items in `docs/guide/review-checklist.md` (write your own).
+3. **Edit the guide.** Change the repository name in `docs/_config.yml` and the GitHub links in `docs/index.md`, `docs/guide/` and the root `README.md`. Then replace the "Known gaps" items in `docs/guide/review-checklist.md` with your own.
 
    Run `make check-docs`. It lists every remaining broken link with its file and line, so you can fix them until it passes.
 

@@ -32,7 +32,7 @@ from agent_evals.metrics import is_no_match, rank_of_expected  # noqa: E402
 from agentic_validator import BaseAgenticValidator  # noqa: E402
 
 # Top-3 + no-match accuracy threshold: measured 87.5% (28 of 32 intents hit in the top 3 or
-# correctly no-match), rounded down to the nearest 5%. See docs/evals/EVAL-2026-12-04.md.
+# correctly no-match), rounded down to the nearest 5%. See the eval reports in docs/evals/.
 # Raise it only when the measured value rises.
 DEFAULT_THRESHOLD: float = 0.85
 DEFAULT_GOLDEN_PATH: str = os.path.join(pkg_root, "expected.json")

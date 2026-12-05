@@ -1,6 +1,6 @@
 """Tests for the file map in .ai/scripts/template_sync.py (stdlib unittest only).
 
-Behavior @B-004-1; contract from SPEC-004 section 2.3 (file map, project identity).
+Behavior @B-004-1; contract from ADR 0005 (file map, project identity).
 """
 
 import importlib.util

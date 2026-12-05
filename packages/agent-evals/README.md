@@ -59,7 +59,7 @@ Every reported number is measured. The package computes no cost or time-saving f
 ### 2.2 Token reduction and tokens saved per query
 $$\text{Token Reduction Rate} = \frac{\text{Tokens}_{\text{raw}} - \text{Tokens}_{\text{router}}}{\text{Tokens}_{\text{raw}}} \times 100\%$$
 
-The baseline is a **simulated raw traversal** (`raw_traversal.py`). It is a script that mimics a naive agent, not a real agent run. AIF-10 covers real agent runs.
+The baseline is a **simulated raw traversal** (`raw_traversal.py`). It is a script that mimics a naive agent, not a real agent run. `make eval-agents` covers real agent runs.
 
 ### 2.3 Retrieval latency
 Wall-clock time of each retrieval call, in ms. The report prints the measured ratio, even when the router is slower.

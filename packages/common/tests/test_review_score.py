@@ -1,6 +1,6 @@
 """Tests for .ai/scripts/review-score.py (stdlib unittest only).
 
-Behaviors @B-003-4, @B-003-5, @B-003-6, @B-003-8, @B-003-9; rules from SPEC-003 section 2.3.
+Behaviors @B-003-4, @B-003-5, @B-003-6, @B-003-8, @B-003-9.
 """
 
 import contextlib

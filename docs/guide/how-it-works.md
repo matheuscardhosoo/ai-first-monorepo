@@ -110,7 +110,7 @@ Agents may never skip or weaken a check to get green. Only a human may change a 
 
 **The idea.** Before editing anything in `apps/` or `packages/`, an agent writes a **plan** (`docs/plans/PLAN-<id>-01.md`) that lists every file it will touch under `locked_files`. Then it runs `make check-locks`. If another active plan already locks one of those files, the agent stops and asks a human.
 
-Because plans live on branches, agents on different branches cannot see each other's plans. So locks are also stored on GitHub as small git refs (`refs/ai-locks/*`), with `make lock-acquire` and `make lock-release`. The design is in [SPEC-AIF-12](../specs/SPEC-AIF-12-parallel-agents.md).
+Because plans live on branches, agents on different branches cannot see each other's plans. So locks are also stored on GitHub as small git refs (`refs/ai-locks/*`), with `make lock-acquire` and `make lock-release`.
 
 ## Test first, and only two tries
 

@@ -104,4 +104,4 @@ flowchart LR
 
 ## Night mode (in progress)
 
-You can label issues `ready` in the evening and let a scheduled agent implement them overnight, one pull request per issue. In the morning you review and merge. [EPIC-003](../epics/EPIC-003-nightly-implement-review-loop.md) moves this night run into the repository as a skill, adds an independent reviewer to it, and gives each PR a readiness score.
+You can label issues `ready` in the evening and let a scheduled agent implement them overnight, one pull request per issue. In the morning you review and merge. The `nightly-run` skill runs this night batch, adds an independent reviewer to it, and gives each PR a readiness score.

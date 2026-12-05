@@ -1,6 +1,6 @@
 """Tests for .ai/scripts/review-loop-next.py (stdlib unittest only).
 
-Behaviors @B-003-2, @B-003-3, @B-003-7; loop rules from SPEC-003 section 2.4.
+Behaviors @B-003-2, @B-003-3, @B-003-7.
 """
 
 import contextlib

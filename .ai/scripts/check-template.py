@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """
-Template map check (`make check-template`, part of `make verify`). SPEC-004 @B-004-1.
+Template map check (`make check-template`, part of `make verify`). Behaviors @B-004-1, @B-004-3.
 
-In the template (`template` is null in .ai/template-sync/project.json): every tracked file
-(`git ls-files`, intent-to-add included) belongs to exactly 1 group of .ai/template-sync/files.json.
+In the template (`template` is null in .ai/template-sync/project.json):
+- every tracked file (`git ls-files`, intent-to-add included) belongs to exactly 1 group of
+  .ai/template-sync/files.json;
+- no shared file, and no starter file outside `reset_on_onboard`, cites a template history id
+  (the upper-case head of a history file name, or `<PREFIX>-<digits>`) or holds the issue prefix
+  in another form than the placeholder `<PREFIX>-NN`. project.json itself holds the prefix and is skipped.
 In a product repository (`template` is set) it prints status SKIP and exits 0.
 
 Thin shell around the pure core in template_sync.py. JSON output only; exit 0 = PASS or SKIP, 1 = FAIL.
@@ -32,8 +36,12 @@ def is_product(project: template_sync.Project) -> bool:
 
 
 class TemplateMapValidator(BaseAgenticValidator):
-    rule_name: str = "Every tracked template file belongs to exactly 1 group in .ai/template-sync/files.json"
+    rule_name: str = (
+        "Every tracked template file belongs to exactly 1 group in .ai/template-sync/files.json, "
+        "and no shared or kept starter file cites a template history id"
+    )
     validator_name: str = "check_template"
+    prefix: str = ""
 
     def _read_json(self, rel: str) -> object:
         with open(os.path.join(self.repo_root, rel), "r", encoding="utf-8") as handle:
@@ -48,9 +56,10 @@ class TemplateMapValidator(BaseAgenticValidator):
     def run(self) -> int:
         try:
             project = template_sync.parse_project(self._read_json(PROJECT_FILE))
+            self.prefix = project["identity"]["issue_prefix"]
         except (OSError, ValueError) as exc:
             self.add_violation(file=PROJECT_FILE, message=str(exc),
-                               fix="Restore project.json to the SPEC-004 2.3 contract.")
+                               fix="Restore project.json to the template identity contract (ADR 0005).")
             return super().run()
         if is_product(project):
             print(json.dumps({
@@ -69,7 +78,7 @@ class TemplateMapValidator(BaseAgenticValidator):
         try:
             file_map = template_sync.parse_file_map(self._read_json(MAP_FILE))
         except (OSError, ValueError) as exc:
-            self.add_violation(file=MAP_FILE, message=str(exc), fix="Fix files.json to the SPEC-004 2.3 contract.")
+            self.add_violation(file=MAP_FILE, message=str(exc), fix="Fix files.json to the file map contract (ADR 0005).")
             return
         paths = self._tracked_paths()
         report = template_sync.check_paths(paths, file_map)
@@ -88,6 +97,47 @@ class TemplateMapValidator(BaseAgenticValidator):
                 message=f"{path} ties between groups {', '.join(tied)}: the longest entry is in more than 1 group.",
                 fix=f"Keep that entry in 1 group only, or add a longer entry for {path}.",
             )
+        if report.ok:
+            self._check_history_ids(paths, file_map)
+
+    def _scanned(self, path: str, file_map: template_sync.FileMap) -> bool:
+        if path == PROJECT_FILE:
+            return False
+        group = template_sync.resolve_path(path, file_map).group
+        return group == "shared" or (group == "starter" and path not in file_map["reset_on_onboard"])
+
+    def _read_text(self, path: str) -> str:
+        full = os.path.join(self.repo_root, path)
+        if os.path.islink(full) or not os.path.isfile(full):
+            return ""
+        try:
+            with open(full, "r", encoding="utf-8") as handle:
+                return handle.read()
+        except UnicodeDecodeError:
+            return ""
+
+    def _check_history_ids(self, paths: List[str], file_map: template_sync.FileMap) -> None:
+        history = [p for p in paths if template_sync.resolve_path(p, file_map).group == "history"]
+        ids = template_sync.history_ids(history)
+        placeholder = f"{self.prefix}-NN"
+        scanned = 0
+        for path in paths:
+            if not self._scanned(path, file_map):
+                continue
+            scanned += 1
+            for cite in template_sync.find_citations(self._read_text(path), ids, self.prefix):
+                if cite.kind == "history_id":
+                    message = f"{path}:{cite.line} cites template history id {cite.text}."
+                else:
+                    message = f"{path}:{cite.line} holds the template prefix as {cite.text}."
+                self.add_violation(
+                    file=path,
+                    line=cite.line,
+                    message=message,
+                    fix=f"Use a placeholder ({placeholder}, PLAN-{placeholder}-01) or remove the citation.",
+                )
+        self.metadata["history_ids"] = len(ids)
+        self.metadata["scanned_files"] = scanned
 
 
 if __name__ == "__main__":

@@ -84,7 +84,7 @@ class PreCommitHookTest(unittest.TestCase):
 
 
 class PreCommitLockWarningTest(unittest.TestCase):
-    """A staged path locked by another plan warns; the commit still succeeds (SPEC-AIF-12 F6)."""
+    """A staged path locked by another plan warns; the commit still succeeds."""
 
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
