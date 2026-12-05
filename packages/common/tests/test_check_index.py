@@ -101,8 +101,9 @@ class CheckIndexTest(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual([v["file"] for v in payload["violations"]], ["INDEX.json"])
 
-    def test_nested_worktree_ignored(self):
-        worktree = os.path.join(".claude", "worktrees", "wt")
+    def test_nested_checkout_with_git_file_ignored(self):
+        # Outside .claude/worktrees/, so only the .git rule can skip these files.
+        worktree = os.path.join("nested", "wt")
         os.makedirs(self.path(os.path.join(worktree, "packages", "demo")))
         self.write(os.path.join(worktree, ".git"), "gitdir: /elsewhere/.git/worktrees/wt\n")
         self.write(os.path.join(worktree, "AGENTS.md"), AGENTS_MD)
