@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-35-01"
 issue: "#59"
 epic_id: "" # optional: EPIC-[000]
 spec_id: "" # optional: SPEC-[000]
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-local-aif-35"
 created_at: "2026-12-05T11:49:55Z"
-last_checkpoint: "" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
+last_checkpoint: "2026-12-05T11:53:20Z" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
 resume_count: 0 # times a later run resumed this plan; max 3, then NEEDS-HUMAN
 fix_attempts: 0 # fix attempts for the current failure; circuit breaker at 2
 locked_files:
@@ -34,8 +34,8 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue has the `ready` label (or epic `product_approved` + spec `tech_approved`).
-- [ ] `make check-locks` passes.
-- [ ] Dependencies and signatures I will use are verified in the code or manifest.
+- [x] `make check-locks` passes.
+- [x] Dependencies and signatures I will use are verified in the code or manifest.
 
 ## 2. Locks
 | File | Mode | Why |
@@ -53,9 +53,9 @@ locked_files:
 | Real AGENTS.md change → both files rewritten | test_indexer.py :: test_write_artifacts_rewrites_on_content_change | yes (fails if writes are always skipped) |
 
 ## 4. Steps
-- [ ] **Step 1:** Failing test first in `packages/context-router/tests/`: write artifacts, then write again with identical scanned files → `INDEX.json` bytes (including `generated_at`) and both mtimes are unchanged. A real content change still rewrites both files.
-- [ ] **Step 2:** `packages/context-router/context_router/indexer.py` → `write_artifacts`: if the existing `INDEX.json` equals the new data when `generated_at` is ignored, keep the old file and its `generated_at`. Write `MAP.md` only when its text changes.
-- [ ] **Step 3:** One line in `CHANGELOG.md` under `## [Unreleased]`.
+- [x] **Step 1:** Failing test first in `packages/context-router/tests/`: write artifacts, then write again with identical scanned files → `INDEX.json` bytes (including `generated_at`) and both mtimes are unchanged. A real content change still rewrites both files.
+- [x] **Step 2:** `packages/context-router/context_router/indexer.py` → `write_artifacts`: if the existing `INDEX.json` equals the new data when `generated_at` is ignored, keep the old file and its `generated_at`. Write `MAP.md` only when its text changes.
+- [x] **Step 3:** One line in `CHANGELOG.md` under `## [Unreleased]`.
 
 ## 5. Rollback
 ```bash
@@ -66,8 +66,8 @@ make clean
 
 ## Checkpoint
 <!-- Rewritten after every commit (nightly-run → Checkpoint protocol). A resumed run starts here. -->
-- Last finished step:
-- Next step:
+- Last finished step: 3 (CHANGELOG)
+- Next step: none — PR open, human review and merge
 - Open failure and hypothesis:
 - Open questions (posted on the issue):
 
@@ -77,4 +77,6 @@ make clean
 |---|---|---|---|
 
 ## Run journal
-- [timestamp] · [skill] · [step] · [what was done / failure + hypothesis] · next: [...]
+- 2026-12-05T11:53:20Z · implement-issue · 1 · failing test reproduced the rewrite (1 failed) · next: fix
+- 2026-12-05T11:53:20Z · implement-issue · 2 · `write_artifacts` skips unchanged files; tests pass; rewrite test fails when writes are always skipped · next: verify
+- 2026-12-05T11:53:20Z · implement-issue · 3 · `make verify` exit 0, tree clean; `make eval-gate` without `.ai/cache` leaves INDEX.json/MAP.md clean · next: PR
