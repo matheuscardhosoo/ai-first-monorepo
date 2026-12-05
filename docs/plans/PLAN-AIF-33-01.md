@@ -31,6 +31,9 @@ locked_files:
   - path: "docs/guide/reference.md"
     mode: "exclusive"
     acquired_at: "2026-12-05T06:46:28Z"
+  - path: "docs/guide/how-it-works.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-05T10:00:00Z"
 ---
 
 # Execution plan: AIF-33 make check-index

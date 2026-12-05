@@ -96,6 +96,7 @@ To make sure the search keeps working, **agent evals** (`packages/agent-evals`) 
 | `check-boundaries` | a package imports an app, code reaches into another package's internals, or packages import each other in a circle |
 | `check-agent-docs` | `CLAUDE.md` or `GEMINI.md` copies rules instead of importing `AGENTS.md`, or a skill or agent file is malformed |
 | `check-context-budget` | an `AGENTS.md` file is too big |
+| `check-index` | `INDEX.json` or `MAP.md` does not match the `AGENTS.md` files |
 | `check-docs` | this guide names a command or file that does not exist, or misses a command, skill or agent |
 | `check-mcp-configs` | an editor's tool config drifted from `.ai/mcp/servers.json` |
 | `lint`, `type-check`, `test` | the code is wrong in the usual ways |
