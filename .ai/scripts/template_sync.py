@@ -407,12 +407,100 @@ def onboarded_project(project: Project, answers: Answers) -> Project:
     and `version`. A project.json with `template` set marks the repository as onboarded."""
     return Project(
         schema=1,
-        identity=Identity(
-            name=answers["name"],
-            repository=f"{answers['owner']}/{answers['name']}",
-            description=answers["description"],
-            issue_prefix=answers["prefix"],
-        ),
+        identity=identity_of(answers),
         version=project["version"],
         template=TemplateOrigin(repository=project["identity"]["repository"], version=project["version"]),
     )
+
+
+# --------------------------------------------------------------------------- identity rewrite
+
+# A URL token: the characters that continue a path after the repository name.
+_URL_CHAR = r"[A-Za-z0-9._~%/+-]"
+_REPO_TAILS = r"(?=\.git(?![A-Za-z0-9])|/issues|/pulls|/actions|/blob/master|/tree/master|/?(?!" + _URL_CHAR + "))"
+
+
+@dataclass(frozen=True)
+class RewritePair:
+    """Rewrite the identity `old` (a template identity) to `new` (the product identity)."""
+
+    old: Identity
+    new: Identity
+
+
+def identity_of(answers: Answers) -> Identity:
+    """The product identity that the onboarding answers describe."""
+    return Identity(
+        name=answers["name"],
+        repository=f"{answers['owner']}/{answers['name']}",
+        description=answers["description"],
+        issue_prefix=answers["prefix"],
+    )
+
+
+def _rewrite_pair(text: str, old: Identity, new: Identity, starter: bool) -> str:
+    repo, name = re.escape(old["repository"]), re.escape(old["name"])
+    owner = re.escape(old["repository"].split("/")[0])
+    new_owner = new["repository"].split("/")[0]
+    # Links pinned to a template release stay as they are (spec Q-T1 (a)).
+    pinned = re.compile(r"github\.com/" + repo + r"/(?:blob|tree)/v\d+\.\d+\.\d+" + _URL_CHAR + "*")
+    needles: List[Tuple[str, str]] = []
+    if starter:
+        needles += [
+            ("pages", owner + r"\.github\.io/" + name + r"(?![A-Za-z0-9_-])"),
+            ("baseurl", r'baseurl:(?P<baseurl_gap>[ \t]*)"/' + name + '"'),
+        ]
+    needles += [
+        ("url", r"github\.com/" + repo + _REPO_TAILS),
+        ("config", r"^(?P<config_head>[ \t]*repository:[ \t]*[\"']?)" + repo + r"(?=[\"']?[ \t]*$)"),
+    ]
+    if starter:
+        needles.append(("repo", r"(?<![A-Za-z0-9._-])" + repo + r"(?![A-Za-z0-9_-])"))
+    needles.append(("prefix", r"(?<![A-Za-z0-9])" + re.escape(old["issue_prefix"]) + r"-(?=NN|\d)"))
+    if starter:
+        needles.append(("name", r"(?<![A-Za-z0-9_-])" + name + r"(?![A-Za-z0-9_-])"))
+        if old["description"]:
+            needles.append(("description", re.escape(old["description"])))
+    combined = re.compile("|".join(f"(?P<{key}>{pattern})" for key, pattern in needles), re.MULTILINE)
+
+    def replace(match: "re.Match[str]") -> str:
+        key = match.lastgroup
+        if key == "pages":
+            return f"{new_owner}.github.io/{new['name']}"
+        if key == "baseurl":
+            return f'baseurl:{match.group("baseurl_gap")}"/{new["name"]}"'
+        if key == "url":
+            return f"github.com/{new['repository']}"
+        if key == "config":
+            return match.group("config_head") + new["repository"]
+        if key == "repo":
+            return new["repository"]
+        if key == "prefix":
+            return new["issue_prefix"] + "-"
+        if key == "name":
+            return new["name"]
+        return new["description"]
+
+    out: List[str] = []
+    start = 0
+    for keep in pinned.finditer(text):
+        out.append(combined.sub(replace, text[start:keep.start()]))
+        out.append(keep.group(0))
+        start = keep.end()
+    out.append(combined.sub(replace, text[start:]))
+    return "".join(out)
+
+
+def rewrite_identity(text: str, pairs: Sequence[RewritePair], starter: bool = False) -> str:
+    """Rewrite each template identity of `pairs` to its product identity, in order (spec 2.3).
+
+    Every file: `github.com/<owner>/<name>` followed by `.git`, `/issues`, `/pulls`, `/actions`,
+    `/blob/master`, `/tree/master` or the end of the URL; the `repository:` value of a site config;
+    `<PREFIX>-` followed by `NN` or a digit, not after a letter or digit.
+    Starter files (`starter=True`, onboarding only) also: `<owner>.github.io/<name>`, `baseurl: "/<name>"`,
+    the bare `<owner>/<name>`, the name as a whole token, and the description.
+    Links pinned to a template release (`/blob/v<semver>/`, `/tree/v<semver>/`) are never rewritten.
+    Each pair rewrites in 1 pass, so a new value that holds the old value is not rewritten again."""
+    for pair in pairs:
+        text = _rewrite_pair(text, pair.old, pair.new, starter)
+    return text
