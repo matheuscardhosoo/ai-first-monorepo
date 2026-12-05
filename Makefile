@@ -92,6 +92,11 @@ onboard: ## Turn a new copy of the template into your repository (usage: make on
 	@# make exports command-line variables, so the script reads NAME, OWNER, DESCRIPTION, PREFIX, PREVIEW from its environment.
 	@python3 .ai/scripts/onboard.py
 
+.PHONY: template-update
+template-update: ## Plan the update to the latest template release (usage: make template-update DRY_RUN=1 [TEMPLATE_URL=<url or path>]; only the dry run exists)
+	@# make exports command-line variables, so the script reads DRY_RUN and TEMPLATE_URL from its environment.
+	@python3 .ai/scripts/template-update.py
+
 .PHONY: check-template
 check-template: ## Check every tracked file is in exactly 1 group of .ai/template-sync/files.json (prints SKIP in a product repository)
 	@python3 .ai/scripts/check-template.py

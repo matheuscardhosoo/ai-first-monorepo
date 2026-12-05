@@ -15,11 +15,15 @@ The onboarding slice adds:
 - answer validation (name, owner, description, prefix);
 - the onboarding plan: files to delete, rewrite and reset;
 - the product project.json written by onboarding.
+
+The update slice adds:
+- the per-file update plan (`plan_file`, 12 ordered rows; the merge is injected);
+- the target release (`choose_target`), the map rule (`update_paths`) and the report.
 """
 
 import re
 from dataclasses import dataclass, field
-from typing import AbstractSet, Dict, FrozenSet, Iterable, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
+from typing import AbstractSet, Callable, Dict, FrozenSet, Iterable, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
 
 Group = Literal["shared", "starter", "example", "history"]
 GROUPS: Tuple[str, ...] = ("shared", "starter", "example", "history")
@@ -606,3 +610,147 @@ def shared_question_gaps(
         if isinstance(domain, str) and domain in counts:
             counts[domain] += 1
     return [(package, count) for package, count in sorted(counts.items()) if count < minimum]
+
+
+# --------------------------------------------------------------------------- template update plan
+
+Action = Literal["skip", "add", "replace", "merge", "delete", "conflict", "kept_deleted"]
+SYMLINK_MODE = 0o120000
+BINARY_PROBE = 8192
+TAG_RE = re.compile(r"^v(\d+)\.(\d+)\.(\d+)$")
+
+
+class MergeError(RuntimeError):
+    """The merge tool failed (exit above 127). The run stops before any change."""
+
+
+class TargetError(ValueError):
+    """The recorded template release is not among the template tags."""
+
+
+@dataclass(frozen=True)
+class Blob:
+    data: bytes
+    mode: int  # 0o100644, 0o100755 or 0o120000 (symlink)
+
+
+@dataclass(frozen=True)
+class FilePlan:
+    path: str
+    action: Action
+    content: Optional[bytes]  # bytes to write for add/replace/merge/conflict-with-markers; None otherwise
+    mode: Optional[int]  # target mode, applied on add/replace/merge (and a conflict with markers)
+    reason: str  # 1 line for the proposal
+
+
+Merge3 = Callable[[bytes, bytes, bytes], Tuple[bytes, int]]
+
+
+def is_binary(blob: Blob) -> bool:
+    """A symlink, or a blob whose first 8 KiB hold a NUL byte."""
+    return blob.mode == SYMLINK_MODE or b"\0" in blob.data[:BINARY_PROBE]
+
+
+def plan_file(path: str, base: Optional[Blob], new: Optional[Blob], local: Optional[Blob], merge3: Merge3) -> FilePlan:
+    """The update action for 1 shared path: the 12 ordered rows of the spec table, first match wins.
+
+    `base` is the template file at the recorded release, `new` at the target release, `local` the
+    product file at HEAD; base and new are already identity-rewritten. A blob equals another when its
+    bytes and mode are equal. `merge3(local, base, new)` returns (content, git merge-file exit code)."""
+
+    def plan(action: Action, reason: str, content: Optional[bytes] = None, mode: Optional[int] = None) -> FilePlan:
+        return FilePlan(path=path, action=action, content=content, mode=mode, reason=reason)
+
+    if base is None and new is None:  # row 1
+        raise ValueError(f"{path}: plan_file needs the path in the base or the target release")
+    if base == new:  # row 2
+        return plan("skip", "the template did not change it")
+    if base is None:
+        assert new is not None
+        if local is None:  # row 3
+            return plan("add", "new in the template", new.data, new.mode)
+        if local == new:  # row 4
+            return plan("skip", "already equal to the template")
+        return plan("conflict", "new in the template, but a different local file exists; local kept")  # row 5
+    if new is None:
+        if local is None:  # row 6
+            return plan("skip", "deleted in the template and locally")
+        if local == base:  # row 7
+            return plan("delete", "deleted in the template")
+        return plan("conflict", "deleted in the template, but changed locally; local kept")  # row 8
+    if local is None:  # row 9
+        return plan("kept_deleted", "deleted locally; it stays deleted")
+    if local == base:  # row 10
+        return plan("replace", "changed in the template only", new.data, new.mode)
+    if is_binary(base) or is_binary(new) or is_binary(local):  # row 12
+        return plan("conflict", "binary or symlink changed in the template and locally; local kept")
+    content, code = merge3(local.data, base.data, new.data)  # row 11
+    if code == 0:
+        return plan("merge", "changed in the template and locally; merged", content, new.mode)
+    if code <= 127:
+        return plan("conflict", "changed on the same lines in the template and locally; markers written",
+                    content, new.mode)
+    raise MergeError(f"{path}: git merge-file failed with exit {code}")
+
+
+def _semver(tag: str) -> Optional[Tuple[int, int, int]]:
+    match = TAG_RE.match(tag)
+    return (int(match.group(1)), int(match.group(2)), int(match.group(3))) if match else None
+
+
+def choose_target(recorded: str, tags: Iterable[str]) -> Optional[str]:
+    """The highest `v<major>.<minor>.<patch>` tag above the recorded release, or None when up to date.
+    Other tag names are ignored. Raise TargetError when the recorded release is not a tag."""
+    versions = {tag: v for tag in tags for v in [_semver(tag)] if v is not None}
+    if recorded not in versions:
+        raise TargetError(f"release {recorded} is not published yet: the template has no tag {recorded}")
+    newer = [tag for tag, v in versions.items() if v > versions[recorded]]
+    return max(newer, key=lambda tag: versions[tag]) if newer else None
+
+
+def update_paths(
+    base_map: FileMap, target_map: FileMap, base_paths: Iterable[str], target_paths: Iterable[str]
+) -> Tuple[List[str], List[str]]:
+    """Which paths the update plans, and the "Needs manual change" lines from the map.
+
+    The target map decides. A path in the target release is planned when it is shared there. A path
+    only in the base release (deleted in the template) is planned when it was shared at base, so a
+    deletion reaches the product. A path that was shared at base and is starter at the target, and a
+    new starter path, need a manual change. Every other path is never touched."""
+    base_set, target_set = set(base_paths), set(target_paths)
+    planned: List[str] = []
+    manual: List[str] = []
+    for path in sorted(base_set | target_set):
+        base_group = resolve_path(path, base_map).group if path in base_set else None
+        if path in target_set:
+            group = resolve_path(path, target_map).group
+            if group == "shared":
+                planned.append(path)
+            elif group == "starter" and base_group == "shared":
+                manual.append(f"{path}: shared in the template before, starter now; compare it with the template by hand")
+            elif group == "starter" and path not in base_set:
+                manual.append(f"{path}: a new starter file in the template; add it by hand if you want it")
+        elif base_group == "shared":
+            planned.append(path)
+    return planned, manual
+
+
+class UpdateReport(TypedDict):
+    from_version: str
+    to_version: str
+    conflicts: List[FilePlan]
+    needs_manual_change: List[str]
+    kept_deleted: List[str]
+    changed: List[FilePlan]  # add / replace / merge / delete
+
+
+def update_report(from_version: str, to_version: str, plans: Sequence[FilePlan], manual: Sequence[str]) -> UpdateReport:
+    """Group the file plans for the proposal. Skipped paths are left out."""
+    return UpdateReport(
+        from_version=from_version,
+        to_version=to_version,
+        conflicts=[p for p in plans if p.action == "conflict"],
+        needs_manual_change=list(manual),
+        kept_deleted=[p.path for p in plans if p.action == "kept_deleted"],
+        changed=[p for p in plans if p.action in ("add", "replace", "merge", "delete")],
+    )
