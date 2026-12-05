@@ -3,14 +3,14 @@ plan_id: "PLAN-AIF-13-01"
 issue: "#13"
 epic_id: ""
 spec_id: ""
-status: "failed"
+status: "completed"
 agent_id: "claude-opus-5-5-fork-aif-13"
 created_at: "2026-12-04T19:34:33Z"
 last_checkpoint: "2026-12-04T19:39:02Z"
 resume_count: 0
 fix_attempts: 2
 locked_files:
-  - path: "docs/plans/PLAN-AIF-13-01.md docs/knowledge/lessons-learned.md CHANGELOG.md AGENTS.md packages/context-router/AGENTS.md .ai/scripts/check-knowledge.py packages/common/tests/test_check_knowledge.py Makefile .ai/skills/debug-rca/SKILL.md INDEX.json MAP.md"
+  - path: "docs/plans/PLAN-AIF-13-01.md docs/evals/README.md docs/knowledge/lessons-learned.md CHANGELOG.md AGENTS.md packages/context-router/AGENTS.md .ai/scripts/check-knowledge.py packages/common/tests/test_check_knowledge.py Makefile .ai/skills/debug-rca/SKILL.md INDEX.json MAP.md"
     mode: "exclusive"
     acquired_at: "2026-12-04T19:34:33Z"
 ---
@@ -26,7 +26,7 @@ locked_files:
 - [x] 2. Entries R-005… from merged AIF PRs (AIF-02, -03, -04, -09, -11, -21).
 - [x] 3. Root `CHANGELOG.md` (`## [Unreleased]`) and the CHANGELOG hard rule in `AGENTS.md`.
 - [x] 4. Status anchoring rule in `AGENTS.md`.
-- [ ] 5. Do-not-regress block in `packages/context-router/AGENTS.md` (≤ 2,500 bytes).
+- [x] 5. Do-not-regress block — moved to `docs/evals/README.md` by human decision (2026-12-05); see the journal.
 - [x] 6. `.ai/scripts/check-knowledge.py` + `make check-knowledge` in `verify`.
 - [x] 7. `.ai/skills/debug-rca/SKILL.md` lesson step uses the format and the check.
 
@@ -51,3 +51,4 @@ locked_files:
   - Attempt 2 (same numbers, "Give the reason for any lower number"): same FAIL on INTENT-026.
   - Numbers (`make eval`, 2026-12-05): top-1 72.4%, top-3 86.2%, no-match 100%, router context 1,028 tokens/query, latency 9.8 ms.
   - Left for a human: (a) `make eval-accept` with a PR note, or (c) keep the numbers in `docs/evals/` only. Status stays `failed`.
+- 2026-12-05 · AIF-13 · human decision in chat: "Keep in docs/evals only" (option c). Block added to `docs/evals/README.md` § "Do not regress (context router)" with `make eval` numbers of 2026-12-05 (top-1 72.4%, top-3 86.2%, no-match 100%, 763 tokens/query, 9.8–37.5 ms). No domain `AGENTS.md` changed, golden unchanged. Status → completed.
