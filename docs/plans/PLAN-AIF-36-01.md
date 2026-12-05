@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-36-01"
 issue: "#61"
 epic_id: "" # optional: EPIC-[000]
 spec_id: "" # optional: SPEC-[000]
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5"
 created_at: "2026-12-05T12:07:38Z"
 last_checkpoint: "" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
@@ -65,7 +65,7 @@ make clean
 ## Checkpoint
 <!-- Rewritten after every commit (nightly-run → Checkpoint protocol). A resumed run starts here. -->
 - Last finished step: 3
-- Next step: acceptance, self-review, PR
+- Next step: PR review by a human
 - Open failure and hypothesis:
 - Open questions (posted on the issue):
 
@@ -77,3 +77,4 @@ make clean
 ## Run journal
 - 2026-12-05T12:10Z · implement-issue · plan · locks checked, test list written, bogus `origin/master` lock dropped · next: red tests
 - 2026-12-05T12:20Z · implement-issue · step 1-3 · red: (a) and (c) failed on master, (b) passed (guards the refusal); green after the fix; CHANGELOG line added · next: acceptance + make verify
+- 2026-12-05T12:35Z · implement-issue · finish · new tests fail on master's script for (a) and (c); make verify exit 0; self-review APPROVE-RECOMMENDED, 0 findings · next: open PR, agent-finish
