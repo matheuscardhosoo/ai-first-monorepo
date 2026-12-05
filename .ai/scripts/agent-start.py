@@ -191,6 +191,11 @@ class Start:
         _must(_git(self.repo, ["fetch", "--quiet", self.remote, "master"]), f"git fetch {self.remote} master", 3)
         # The plan id is chosen after the fetch, so a plan already merged to master counts.
         self.plan_id = next_plan_id(self.repo, self.ident, self.remote)
+        # A rerun gets its own branch (PR 55 re-review R2): the first run's branch is kept,
+        # never deleted, and `<branch>-NN` matches the plan number.
+        number = self.plan_id.rsplit("-", 1)[1]
+        if number != "01":
+            self.branch = f"{self.branch}-{number}"
         self.path = os.path.join(worktree_root(self.repo), self.plan_id)
 
     def add_worktree(self) -> None:
