@@ -58,6 +58,9 @@ locked_files:
   - path: "packages/context-router/tests/test_indexer.py"
     mode: "exclusive"
     acquired_at: "2026-12-06T01:40:00Z"
+  - path: "docs/guide/reference.md"
+    mode: "exclusive"
+    acquired_at: "2026-12-06T02:10:00Z"
   - path: "docs/plans/PLAN-AIF-40-01.md"
     mode: "exclusive"
     acquired_at: "2026-12-06T00:30:00Z"
@@ -81,6 +84,7 @@ locked_files:
 | `packages/agent-evals/agent_evals/datasets.py`, `tests/test_evals.py`, `AGENTS.md` | exclusive | read both files; dataset-size test per repository kind (scope 3) |
 | `packages/common/tests/test_template_rewrite.py`, `test_onboard.py`, `test_template_map.py` | exclusive | tests |
 | `docs/guide/new-project.md`, `README.md`, `CHANGELOG.md` | exclusive | scope 6 |
+| `docs/guide/reference.md` | exclusive | its `make onboard` line described the old ending (CONVENTIONS: keep the guide true) |
 | `packages/context-router/tests/test_indexer.py` | exclusive | 2 tests read the real `packages/auth`, which onboarding deletes, so `make verify` failed in an onboarded copy (scope 5); they now use the existing fixture repo |
 
 ## 3. Test list

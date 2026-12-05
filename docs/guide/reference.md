@@ -102,7 +102,7 @@ Run every command from the repository root. `make help` prints the same list.
 |---|---|
 | `make install-hooks` | Turns on the git pre-commit check. |
 | `make install-agents` | Writes the MCP tool config for Claude Code, Cursor and Gemini from `.ai/mcp/servers.json`. |
-| `make onboard NAME=<name> OWNER=<owner> DESCRIPTION="..." PREFIX=<PREFIX> [PREVIEW=1]` | Once, in a new copy of the template: deletes the example domains and the template history, resets the changelog and writes your identity to `.ai/template-sync/project.json`. Needs a clean tree. `PREVIEW=1` prints the plan and changes nothing. A second run reports "already onboarded". |
+| `make onboard NAME=<name> OWNER=<owner> DESCRIPTION="..." PREFIX=<PREFIX> [PREVIEW=1]` | Once, in a new copy of the template: deletes the example domains and the template history, writes your identity into the shared and starter files and `.ai/template-sync/project.json`, resets the changelog and the product eval questions, then runs `make index-context`, `make eval-accept` and `make verify` and prints the host steps. Needs a clean tree. `PREVIEW=1` prints the plan and changes nothing. A second run reports "already onboarded". |
 
 ## Skills
 
