@@ -1,8 +1,22 @@
 """
-Predefined Benchmark Intents and Ground Truth Datasets for AI Context Retrieval.
+Benchmark intents and ground truth for AI context retrieval.
+
+The questions live in 2 JSON files (a list of `BenchmarkItem.to_dict()` objects each):
+- `.ai/template-sync/evals-shared.json`: questions about the shared packages and the shared rules.
+  Template updates own this file.
+- `packages/agent-evals/datasets-product.json`: questions about this product's own domains.
+  Onboarding resets it to `[]`; add at least 2 questions per new domain.
 """
 
+import json
+import os
 from typing import List, Dict, Any, Optional
+
+PKG_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+REPO_ROOT = os.path.dirname(os.path.dirname(PKG_ROOT))
+SHARED_FILE = os.path.join(".ai", "template-sync", "evals-shared.json")
+PRODUCT_FILE = os.path.join("packages", "agent-evals", "datasets-product.json")
+_KEYS = ("item_id", "intent", "expected_domain", "acceptable_domains", "category", "description")
 
 
 class BenchmarkItem:
@@ -33,269 +47,40 @@ class BenchmarkItem:
         }
 
 
-BENCHMARK_INTENTS: List[BenchmarkItem] = [
-    BenchmarkItem(
-        item_id="INTENT-001",
-        intent="Where is the auth middleware?",
-        expected_domain="packages/auth",
-        acceptable_domains=["packages/auth", "apps/api-gateway"],
-        category="Keyword",
-        description="Verify token signing, JWT verification, and auth middleware contract.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-002",
-        intent="How to configure PostgreSQL connection pool and transactions?",
-        expected_domain="packages/database",
-        acceptable_domains=["packages/database"],
-        category="Keyword",
-        description="Verify database client pool, schema migrations, and transaction manager.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-003",
-        intent="Where are the API Gateway routing rules and rate limiting?",
-        expected_domain="apps/api-gateway",
-        acceptable_domains=["apps/api-gateway"],
-        category="Keyword",
-        description="Verify public HTTP ingress, reverse proxying, and middleware pipeline execution.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-004",
-        intent="Frontend client state management and WCAG accessibility guidelines",
-        expected_domain="apps/web",
-        acceptable_domains=["apps/web"],
-        category="Keyword",
-        description="Verify web client components, cookie token storage, and accessibility rules.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-005",
-        intent="Shared error classes, AppError hierarchy, and correlation ID logger",
-        expected_domain="packages/common",
-        acceptable_domains=["packages/common"],
-        category="Keyword",
-        description="Verify foundational logging, error primitives, and utility contracts.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-006",
-        intent="Topological monorepo context indexing and hybrid vector search",
-        expected_domain="packages/context-router",
-        acceptable_domains=["packages/context-router"],
-        category="Keyword",
-        description="Verify context scanner, embeddings, and hybrid retrieval engine.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-007",
-        intent="Repo-wide hard rules: approval before code, make check-locks before editing, max 2 fix attempts",
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Keyword",
-        description="Verify the always-on root rules: approval gates, file locks, and the fix-attempt circuit breaker.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-008",
-        intent="A/B performance benchmarking, token reduction rate, and retrieval accuracy eval gate",
-        expected_domain="packages/agent-evals",
-        acceptable_domains=["packages/agent-evals"],
-        category="Keyword",
-        description="Verify evaluation harness, metric calculation, and pre-commit gatekeeper.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-009",
-        intent="Where are the SDLC flow, the skills table and the file lock procedure described?",
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Governance",
-        description="Verify SDLC detail questions route to root, which points to docs/sdlc.md.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-010",
-        intent="Where do we check a user's JWT?",
-        expected_domain="packages/auth",
-        acceptable_domains=["packages/auth"],
-        category="Paraphrase",
-        description="Auth, phrased without the word auth.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-011",
-        intent='How do we run several writes so they all succeed or none do?',
-        expected_domain="packages/database",
-        acceptable_domains=["packages/database"],
-        category="Paraphrase",
-        description="Transactions, phrased without database keywords.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-012",
-        intent='Which service receives every public HTTP request first and throttles abusive callers?',
-        expected_domain="apps/api-gateway",
-        acceptable_domains=["apps/api-gateway"],
-        category="Paraphrase",
-        description="Gateway ingress and rate limiting, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-013",
-        intent='How should the browser app keep session credentials and support screen readers?',
-        expected_domain="apps/web",
-        acceptable_domains=["apps/web"],
-        category="Paraphrase",
-        description="Web token storage and accessibility, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-014",
-        intent='What is the shared way to raise and trace failures across services?',
-        expected_domain="packages/common",
-        acceptable_domains=["packages/common"],
-        category="Paraphrase",
-        description="Common error and logging primitives, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-015",
-        intent="How does an agent find which folder's rules apply to its task?",
-        expected_domain="packages/context-router",
-        acceptable_domains=["packages/context-router"],
-        category="Paraphrase",
-        description="Context routing, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-016",
-        intent='In what order must humans sign off before an agent writes code?',
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Paraphrase",
-        description="SDLC approval gates, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-017",
-        intent='How do we prove a change did not make agents find the wrong docs?',
-        expected_domain="packages/agent-evals",
-        acceptable_domains=["packages/agent-evals"],
-        category="Paraphrase",
-        description="Retrieval eval gate, paraphrased.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-018",
-        intent='API returns 500 when the DB pool is exhausted',
-        expected_domain="apps/api-gateway",
-        acceptable_domains=["apps/api-gateway", "packages/database"],
-        category="Cross-domain",
-        description="Gateway symptom, database cause.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-019",
-        intent='Reject requests with expired tokens at the edge',
-        expected_domain="packages/auth",
-        acceptable_domains=["packages/auth", "apps/api-gateway"],
-        category="Cross-domain",
-        description="Token verification enforced at the gateway.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-020",
-        intent='Login form stores the token after sign-in',
-        expected_domain="apps/web",
-        acceptable_domains=["apps/web", "packages/auth"],
-        category="Cross-domain",
-        description="Web login flow that touches token handling.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-021",
-        intent='Log the correlation ID for failed gateway requests',
-        expected_domain="apps/api-gateway",
-        acceptable_domains=["apps/api-gateway", "packages/common"],
-        category="Cross-domain",
-        description="Gateway failures that use the shared logger.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-022",
-        intent='Migrate the schema and expose the error type for failed queries',
-        expected_domain="packages/database",
-        acceptable_domains=["packages/database", "packages/common"],
-        category="Cross-domain",
-        description="Database migration plus shared error classes.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-023",
-        intent='Index new AGENTS.md files and verify retrieval still passes',
-        expected_domain="packages/context-router",
-        acceptable_domains=["packages/context-router", "packages/agent-evals"],
-        category="Cross-domain",
-        description="Indexing plus the retrieval eval gate.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-024",
-        intent='Which lock must I hold before editing the auth package?',
-        expected_domain="root",
-        acceptable_domains=["root", "packages/auth"],
-        category="Cross-domain",
-        description="File locks (root) for an auth change.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-025",
-        intent='Show a friendly message in the UI when the API rate limit returns 429',
-        expected_domain="apps/web",
-        acceptable_domains=["apps/web", "apps/api-gateway"],
-        category="Cross-domain",
-        description="Web error display for a gateway rate limit.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-026",
-        intent='What do I need to check before modifying files that another agent may be editing?',
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Governance",
-        description="File lock engine.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-027",
-        intent='Which approval gates must pass before implementation starts?',
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Governance",
-        description="SDLC gates.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-028",
-        intent='Which model tier should I use for discovery versus code execution?',
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Governance",
-        description="Model tiering.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-029",
-        intent='How many times may I retry a failing test before I must stop?',
-        expected_domain="root",
-        acceptable_domains=["root"],
-        category="Governance",
-        description="Anti-flailing circuit breaker.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-030",
-        intent='configure Kubernetes ingress TLS',
-        expected_domain=None,
-        acceptable_domains=[],
-        category="Negative",
-        description="No domain covers this. Expect no match.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-031",
-        intent='Train a convolutional neural network on image data',
-        expected_domain=None,
-        acceptable_domains=[],
-        category="Negative",
-        description="No domain covers this. Expect no match.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-032",
-        intent='Set up Terraform modules for AWS VPC peering',
-        expected_domain=None,
-        acceptable_domains=[],
-        category="Negative",
-        description="No domain covers this. Expect no match.",
-    ),
-    BenchmarkItem(
-        item_id="INTENT-033",
-        intent='Translate the marketing brochure into Portuguese',
-        expected_domain=None,
-        acceptable_domains=[],
-        category="Negative",
-        description="No domain covers this. Expect no match.",
-    ),
-]
+def _read_items(path: str) -> List[BenchmarkItem]:
+    with open(path, "r", encoding="utf-8") as handle:
+        data = json.load(handle)
+    if not isinstance(data, list):
+        raise ValueError(f"{path}: must hold a JSON list of question objects")
+    items: List[BenchmarkItem] = []
+    for index, raw in enumerate(data):
+        if not isinstance(raw, dict) or set(raw) != set(_KEYS):
+            raise ValueError(f"{path}: question {index} must have exactly the keys " + ", ".join(_KEYS))
+        domain = raw["expected_domain"]
+        acceptable = raw["acceptable_domains"]
+        if not (domain is None or isinstance(domain, str)) or not isinstance(acceptable, list):
+            raise ValueError(f"{path}: question {index} has a bad expected_domain or acceptable_domains")
+        items.append(
+            BenchmarkItem(
+                item_id=str(raw["item_id"]),
+                intent=str(raw["intent"]),
+                expected_domain=domain,
+                acceptable_domains=[str(d) for d in acceptable],
+                category=str(raw["category"]),
+                description=str(raw["description"]),
+            )
+        )
+    return items
+
+
+def load_benchmark(repo_root: str = REPO_ROOT) -> List[BenchmarkItem]:
+    """The shared questions plus the product questions, sorted by id. A duplicate id is an error."""
+    items = _read_items(os.path.join(repo_root, SHARED_FILE)) + _read_items(os.path.join(repo_root, PRODUCT_FILE))
+    ids = [item.item_id for item in items]
+    duplicates = sorted({i for i in ids if ids.count(i) > 1})
+    if duplicates:
+        raise ValueError("duplicate question ids in the shared and product files: " + ", ".join(duplicates))
+    return sorted(items, key=lambda item: item.item_id)
+
+
+BENCHMARK_INTENTS: List[BenchmarkItem] = load_benchmark()

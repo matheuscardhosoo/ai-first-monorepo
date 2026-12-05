@@ -22,6 +22,6 @@ The `packages/agent-evals` package is a standalone, decoupled testing and benchm
 
 ## 2. Invariants & Governance
 1. **Zero Production Coupling:** Evaluation logic must remain strictly decoupled from application runtime code (`apps/*`).
-2. **Deterministic Benchmarking:** Predefined benchmark datasets (32+ intents, with paraphrase, cross-domain, governance and negative cases) must cover all core monorepo domains with clear ground truth targets.
+2. **Deterministic Benchmarking:** Predefined benchmark questions (paraphrase, cross-domain, governance and negative cases) must cover all core monorepo domains with clear ground truth targets. Shared-package questions live in `.ai/template-sync/evals-shared.json` (min 2 per shared package, `make check-template`); product-domain questions live in `datasets-product.json` (min 2 per domain).
 3. **CI Gate Enforcement:** Any change that moves or modifies `AGENTS.md` and causes retrieval accuracy to drop below the threshold must fail pre-commit and CI.
 4. **Lightweight Execution:** The eval suite must run without external dependencies in <500ms for pre-commit checks.

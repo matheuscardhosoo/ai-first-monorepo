@@ -18,7 +18,10 @@ context_router_path = os.path.join(repo_root, "packages", "context-router")
 if context_router_path not in sys.path:
     sys.path.insert(0, context_router_path)
 
-from agent_evals.datasets import BENCHMARK_INTENTS  # noqa: E402
+with open(os.path.join(repo_root, ".ai", "template-sync", "project.json"), encoding="utf-8") as _handle:
+    IN_PRODUCT = json.load(_handle)["template"] is not None
+
+from agent_evals.datasets import BENCHMARK_INTENTS, load_benchmark  # noqa: E402
 from agent_evals.metrics import (  # noqa: E402
     NO_MATCH_SCORE,
     calculate_eval_metrics,
@@ -56,6 +59,39 @@ class TestAgentEvals(unittest.TestCase):
     def setUp(self):
         self.repo_root = repo_root
 
+    def test_benchmark_reads_shared_and_product_questions(self):
+        """The dataset is the shared questions plus the product questions, sorted by id."""
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".ai", "template-sync"))
+            os.makedirs(os.path.join(tmp, "packages", "agent-evals"))
+
+            def write(rel, ids, domain):
+                items = [{"item_id": i, "intent": "q " + i, "expected_domain": domain,
+                          "acceptable_domains": [domain] if domain else [], "category": "Keyword",
+                          "description": "d"} for i in ids]
+                with open(os.path.join(tmp, rel), "w", encoding="utf-8") as handle:
+                    json.dump(items, handle)
+
+            write(".ai/template-sync/evals-shared.json", ["INTENT-002", "INTENT-009"], "packages/common")
+            write("packages/agent-evals/datasets-product.json", ["INTENT-001"], None)
+            items = load_benchmark(tmp)
+        self.assertEqual([i.item_id for i in items], ["INTENT-001", "INTENT-002", "INTENT-009"])
+        self.assertIsNone(items[0].expected_domain)
+        self.assertEqual(items[1].acceptable_domains, ["packages/common"])
+
+    def test_duplicate_id_across_files_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".ai", "template-sync"))
+            os.makedirs(os.path.join(tmp, "packages", "agent-evals"))
+            item = [{"item_id": "INTENT-001", "intent": "q", "expected_domain": None, "acceptable_domains": [],
+                     "category": "Negative", "description": "d"}]
+            for rel in (".ai/template-sync/evals-shared.json", "packages/agent-evals/datasets-product.json"):
+                with open(os.path.join(tmp, rel), "w", encoding="utf-8") as handle:
+                    json.dump(item, handle)
+            with self.assertRaises(ValueError):
+                load_benchmark(tmp)
+
+    @unittest.skipIf(IN_PRODUCT, "the full dataset with the example domains exists in the template only")
     def test_benchmark_dataset_integrity(self):
         """Dataset has >= 32 intents, the original 8 IDs, and the four new categories."""
         self.assertGreaterEqual(len(BENCHMARK_INTENTS), 32)

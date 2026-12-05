@@ -1,0 +1,175 @@
+[
+  {
+    "item_id": "INTENT-005",
+    "intent": "Shared error classes, AppError hierarchy, and correlation ID logger",
+    "expected_domain": "packages/common",
+    "acceptable_domains": [
+      "packages/common"
+    ],
+    "category": "Keyword",
+    "description": "Verify foundational logging, error primitives, and utility contracts."
+  },
+  {
+    "item_id": "INTENT-006",
+    "intent": "Topological monorepo context indexing and hybrid vector search",
+    "expected_domain": "packages/context-router",
+    "acceptable_domains": [
+      "packages/context-router"
+    ],
+    "category": "Keyword",
+    "description": "Verify context scanner, embeddings, and hybrid retrieval engine."
+  },
+  {
+    "item_id": "INTENT-007",
+    "intent": "Repo-wide hard rules: approval before code, make check-locks before editing, max 2 fix attempts",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Keyword",
+    "description": "Verify the always-on root rules: approval gates, file locks, and the fix-attempt circuit breaker."
+  },
+  {
+    "item_id": "INTENT-008",
+    "intent": "A/B performance benchmarking, token reduction rate, and retrieval accuracy eval gate",
+    "expected_domain": "packages/agent-evals",
+    "acceptable_domains": [
+      "packages/agent-evals"
+    ],
+    "category": "Keyword",
+    "description": "Verify evaluation harness, metric calculation, and pre-commit gatekeeper."
+  },
+  {
+    "item_id": "INTENT-009",
+    "intent": "Where are the SDLC flow, the skills table and the file lock procedure described?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Governance",
+    "description": "Verify SDLC detail questions route to root, which points to docs/sdlc.md."
+  },
+  {
+    "item_id": "INTENT-014",
+    "intent": "What is the shared way to raise and trace failures across services?",
+    "expected_domain": "packages/common",
+    "acceptable_domains": [
+      "packages/common"
+    ],
+    "category": "Paraphrase",
+    "description": "Common error and logging primitives, paraphrased."
+  },
+  {
+    "item_id": "INTENT-015",
+    "intent": "How does an agent find which folder's rules apply to its task?",
+    "expected_domain": "packages/context-router",
+    "acceptable_domains": [
+      "packages/context-router"
+    ],
+    "category": "Paraphrase",
+    "description": "Context routing, paraphrased."
+  },
+  {
+    "item_id": "INTENT-016",
+    "intent": "In what order must humans sign off before an agent writes code?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Paraphrase",
+    "description": "SDLC approval gates, paraphrased."
+  },
+  {
+    "item_id": "INTENT-017",
+    "intent": "How do we prove a change did not make agents find the wrong docs?",
+    "expected_domain": "packages/agent-evals",
+    "acceptable_domains": [
+      "packages/agent-evals"
+    ],
+    "category": "Paraphrase",
+    "description": "Retrieval eval gate, paraphrased."
+  },
+  {
+    "item_id": "INTENT-023",
+    "intent": "Index new AGENTS.md files and verify retrieval still passes",
+    "expected_domain": "packages/context-router",
+    "acceptable_domains": [
+      "packages/context-router",
+      "packages/agent-evals"
+    ],
+    "category": "Cross-domain",
+    "description": "Indexing plus the retrieval eval gate."
+  },
+  {
+    "item_id": "INTENT-026",
+    "intent": "What do I need to check before modifying files that another agent may be editing?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Governance",
+    "description": "File lock engine."
+  },
+  {
+    "item_id": "INTENT-027",
+    "intent": "Which approval gates must pass before implementation starts?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Governance",
+    "description": "SDLC gates."
+  },
+  {
+    "item_id": "INTENT-028",
+    "intent": "Which model tier should I use for discovery versus code execution?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Governance",
+    "description": "Model tiering."
+  },
+  {
+    "item_id": "INTENT-029",
+    "intent": "How many times may I retry a failing test before I must stop?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root"
+    ],
+    "category": "Governance",
+    "description": "Anti-flailing circuit breaker."
+  },
+  {
+    "item_id": "INTENT-030",
+    "intent": "configure Kubernetes ingress TLS",
+    "expected_domain": null,
+    "acceptable_domains": [],
+    "category": "Negative",
+    "description": "No domain covers this. Expect no match."
+  },
+  {
+    "item_id": "INTENT-031",
+    "intent": "Train a convolutional neural network on image data",
+    "expected_domain": null,
+    "acceptable_domains": [],
+    "category": "Negative",
+    "description": "No domain covers this. Expect no match."
+  },
+  {
+    "item_id": "INTENT-032",
+    "intent": "Set up Terraform modules for AWS VPC peering",
+    "expected_domain": null,
+    "acceptable_domains": [],
+    "category": "Negative",
+    "description": "No domain covers this. Expect no match."
+  },
+  {
+    "item_id": "INTENT-033",
+    "intent": "Translate the marketing brochure into Portuguese",
+    "expected_domain": null,
+    "acceptable_domains": [],
+    "category": "Negative",
+    "description": "No domain covers this. Expect no match."
+  }
+]

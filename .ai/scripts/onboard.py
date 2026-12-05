@@ -11,7 +11,11 @@ Order, stopping at the first failure:
 3. collect the answers (ask for a missing one only on a terminal) and validate them;
 4. build the plan from .ai/template-sync/files.json;
 5. print the plan; stop here with PREVIEW=1;
-6. apply: delete example and history files, reset `reset_on_onboard` files, write project.json.
+6. apply: delete example and history files, rewrite the identity in shared and starter files,
+   reset `reset_on_onboard` files;
+7. write project.json: the product identity, and `template` with the template release;
+8. run `make index-context`, `make eval-accept`, `make verify`;
+9. print the human-only host steps (labels, branch protection, merge style).
 
 No network call and no code-host call. Thin shell around the pure core in template_sync.py.
 Exit 0 = onboarded, previewed or already onboarded; 1 = refused or failed.
@@ -39,17 +43,41 @@ HINTS = {
     "description": "1 line, no backtick",
     "prefix": "issue prefix, e.g. INV",
 }
-# Start states of reset files that onboarding writes. The other reset files are generated and
-# are refreshed by `make index-context` and `make eval-accept` after onboarding.
-RESET_TEXT = {
-    "CHANGELOG.md": (
-        "# Changelog\n\n"
-        "All notable changes to this repo are listed here. "
-        "Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). "
-        "Every PR adds one line under `## [Unreleased]`.\n\n"
-        "## [Unreleased]\n"
-    ),
-}
+
+
+FINISH_STEPS = (["make", "index-context"], ["make", "eval-accept"], ["make", "verify"])
+HOST_STEPS = """\
+Next: the host steps. Only a human does these; agents are told never to.
+1. Push `master` to {repository} on your code host.
+2. Create the labels. `ready` is the most important one: a human adds it, then an agent may start.
+     gh label create ready --color 0E8A16 --description "Human approved: an agent may start"
+     gh label create ai-first --color 5319E7
+     gh label create bug --color D73A4A --force
+     gh label create size:S --color C2E0C6
+     gh label create size:M --color FEF2C0
+     gh label create size:L --color F9D0C4
+3. Turn on branch protection for `master`: require a pull request and the "Build & Test" check.
+4. Choose a merge style (squash or rebase), and write it in docs/ops/repository.md.
+5. Optional: publish the guide (Settings -> Pages -> Deploy from a branch -> `master` and `/docs`).
+"""
+
+
+def _run_in(root: str) -> Callable[[List[str]], int]:
+    def run_cmd(cmd: List[str]) -> int:
+        env = {k: v for k, v in os.environ.items() if k not in ENV_FOR_FIELD.values() and k != "PREVIEW"}
+        return subprocess.run(cmd, cwd=root, env=env).returncode
+
+    return run_cmd
+
+
+def _reset_text(path: str, project: template_sync.Project) -> Optional[str]:
+    """The start state of a reset file that onboarding writes. The other reset files are generated:
+    the finish steps (`make index-context`, `make eval-accept`) refresh them."""
+    if path == "CHANGELOG.md":
+        return template_sync.changelog_start(project["identity"]["repository"], project["version"])
+    if path == "packages/agent-evals/datasets-product.json":
+        return "[]\n"
+    return None
 
 
 class Refused(Exception):
@@ -76,6 +104,23 @@ def _collect(env: Mapping[str, str], interactive: bool, ask: Callable[[str], str
             value = ask(f"{name} ({HINTS[name]}): ")
         raw[name] = value
     return raw
+
+
+def _read_texts(root: str, file_map: template_sync.FileMap, paths: List[str]) -> Dict[str, str]:
+    """The text of each shared and starter file. Links and binary files are left out."""
+    texts: Dict[str, str] = {}
+    for path in paths:
+        if template_sync.resolve_path(path, file_map).group not in ("shared", "starter"):
+            continue
+        full = os.path.join(root, path)
+        if os.path.islink(full) or not os.path.isfile(full):
+            continue
+        try:
+            with open(full, "r", encoding="utf-8", newline="") as handle:
+                texts[path] = handle.read()
+        except UnicodeDecodeError:
+            continue
+    return texts
 
 
 def _print_plan(plan: template_sync.OnboardingPlan, answers: template_sync.Answers, out: TextIO) -> None:
@@ -109,8 +154,11 @@ def _apply(
     for path in plan.delete:
         remove(os.path.join(root, path))
     _prune_empty_dirs(root, plan.delete)
+    for path in plan.rewrite:
+        with open(os.path.join(root, path), "w", encoding="utf-8", newline="") as handle:
+            handle.write(plan.rewritten[path])
     for path in plan.reset:
-        text = RESET_TEXT.get(path)
+        text = _reset_text(path, project)
         if text is not None:
             with open(os.path.join(root, path), "w", encoding="utf-8") as handle:
                 handle.write(text)
@@ -128,6 +176,7 @@ def run(
     err: TextIO = sys.stderr,
     remove: Callable[[str], None] = os.remove,
     ask: Callable[[str], str] = input,
+    run_cmd: Optional[Callable[[List[str]], int]] = None,
 ) -> int:
     try:
         if _git(root, "status", "--porcelain").strip():
@@ -142,7 +191,8 @@ def run(
         answers = template_sync.validate_answers(_collect(env, interactive, ask))
         file_map = template_sync.parse_file_map(_read_json(root, MAP_FILE))
         paths = [p for p in _git(root, "ls-files", "-z").split("\0") if p]
-        plan = template_sync.plan_onboarding(file_map, paths, answers)
+        texts = _read_texts(root, file_map, paths)
+        plan = template_sync.plan_onboarding(file_map, paths, answers, texts=texts, template=project["identity"])
     except (Refused, ValueError, OSError, EOFError) as exc:
         err.write(f"onboard: {exc}\n")
         return 1
@@ -158,10 +208,18 @@ def run(
         err.write(f"onboard: failed after changes started: {exc}\n")
         err.write(f"The tree was clean before onboarding. To undo every change, run: {UNDO}\n")
         return 1
-    generated = [p for p in plan.reset if p not in RESET_TEXT]
-    out.write(f"Onboarded as {answers['owner']}/{answers['name']}. Nothing is committed.\n")
-    if generated:
-        out.write(f"Refresh the generated files ({', '.join(generated)}): make index-context && make eval-accept\n")
+    repository = f"{answers['owner']}/{answers['name']}"
+    out.write(f"Onboarded as {repository}. Now: {', '.join(' '.join(c) for c in FINISH_STEPS)}.\n")
+    out.flush()
+    runner = run_cmd or _run_in(root)
+    for cmd in FINISH_STEPS:
+        code = runner(cmd)
+        if code != 0:
+            command = " ".join(cmd)
+            err.write(f"onboard: {command} failed (exit {code}). The onboarded files are in place and nothing "
+                      f"is committed. Fix the problem, then run the remaining steps from: {command}\n")
+            return 1
+    out.write(f"Onboarding done: make verify passed. Nothing is committed.\n\n{HOST_STEPS.format(repository=repository)}")
     return 0
 
 

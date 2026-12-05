@@ -378,28 +378,63 @@ def validate_answers(raw: Mapping[str, Optional[str]]) -> Answers:
     )
 
 
+PROJECT_PATH = ".ai/template-sync/project.json"
+
+
 @dataclass
 class OnboardingPlan:
     delete: List[str] = field(default_factory=list)
-    rewrite: List[str] = field(default_factory=list)  # identity rewrite; filled by a later slice
+    rewrite: List[str] = field(default_factory=list)  # shared and starter files whose identity changes
     reset: List[str] = field(default_factory=list)
+    rewritten: Dict[str, str] = field(default_factory=dict)  # path -> new text, for each path in `rewrite`
 
 
-def plan_onboarding(file_map: FileMap, paths: Sequence[str], answers: Answers) -> OnboardingPlan:
+def plan_onboarding(
+    file_map: FileMap,
+    paths: Sequence[str],
+    answers: Answers,
+    texts: Optional[Mapping[str, str]] = None,
+    template: Optional[Identity] = None,
+) -> OnboardingPlan:
     """Plan onboarding from the map: delete `example` files and `history` files except the
-    README.md at the root of a history folder; reset the present `reset_on_onboard` files.
-    Unmapped and tied paths are kept. `answers` will drive the identity rewrite (empty here)."""
-    del answers  # the identity rewrite is not part of this slice
+    README.md at the root of a history folder; reset the present `reset_on_onboard` files;
+    rewrite the identity in `shared` and `starter` text files (`texts`: path -> text, read by the
+    caller; binary files are left out) from `template` to the answers. Name and description change
+    in starter files only. project.json is written whole, so it is not rewritten. Unmapped and tied
+    paths are kept."""
     plan = OnboardingPlan()
     present = set(paths)
+    reset = set(file_map["reset_on_onboard"])
+    pairs = [RewritePair(old=template, new=identity_of(answers))] if template is not None else []
     for path in sorted(present):
         res = resolve_path(path, file_map)
         if res.group == "example":
             plan.delete.append(path)
         elif res.group == "history" and path != f"{res.entry}README.md":
             plan.delete.append(path)
-    plan.reset = sorted(p for p in file_map["reset_on_onboard"] if p in present)
+        elif res.group in ("shared", "starter") and path not in reset and path != PROJECT_PATH:
+            text = (texts or {}).get(path)
+            if text is None or not pairs:
+                continue
+            new_text = rewrite_identity(text, pairs, starter=res.group == "starter")
+            if new_text != text:
+                plan.rewrite.append(path)
+                plan.rewritten[path] = new_text
+    plan.reset = sorted(p for p in reset if p in present)
     return plan
+
+
+def changelog_start(template_repository: str, template_version: str) -> str:
+    """The start state of CHANGELOG.md after onboarding: an empty `## [Unreleased]` section and the
+    template release the product started from."""
+    return (
+        "# Changelog\n\n"
+        "All notable changes to this repo are listed here. "
+        "Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). "
+        "Every PR adds one line under `## [Unreleased]`.\n\n"
+        f"Started from template {template_repository} {template_version}.\n\n"
+        "## [Unreleased]\n"
+    )
 
 
 def onboarded_project(project: Project, answers: Answers) -> Project:
@@ -407,12 +442,167 @@ def onboarded_project(project: Project, answers: Answers) -> Project:
     and `version`. A project.json with `template` set marks the repository as onboarded."""
     return Project(
         schema=1,
-        identity=Identity(
-            name=answers["name"],
-            repository=f"{answers['owner']}/{answers['name']}",
-            description=answers["description"],
-            issue_prefix=answers["prefix"],
-        ),
+        identity=identity_of(answers),
         version=project["version"],
         template=TemplateOrigin(repository=project["identity"]["repository"], version=project["version"]),
     )
+
+
+# --------------------------------------------------------------------------- identity rewrite
+
+# A URL token: the characters that continue a path after the repository name.
+_URL_CHAR = r"[A-Za-z0-9._~%/+-]"
+_REPO_TAILS = r"(?=\.git(?![A-Za-z0-9])|/issues|/pulls|/actions|/blob/master|/tree/master|/?(?!" + _URL_CHAR + "))"
+
+
+@dataclass(frozen=True)
+class RewritePair:
+    """Rewrite the identity `old` (a template identity) to `new` (the product identity)."""
+
+    old: Identity
+    new: Identity
+
+
+def identity_of(answers: Answers) -> Identity:
+    """The product identity that the onboarding answers describe."""
+    return Identity(
+        name=answers["name"],
+        repository=f"{answers['owner']}/{answers['name']}",
+        description=answers["description"],
+        issue_prefix=answers["prefix"],
+    )
+
+
+def _rewrite_pair(text: str, old: Identity, new: Identity, starter: bool) -> str:
+    repo, name = re.escape(old["repository"]), re.escape(old["name"])
+    owner = re.escape(old["repository"].split("/")[0])
+    new_owner = new["repository"].split("/")[0]
+    # Links pinned to a template release stay as they are (spec Q-T1 (a)).
+    pinned = re.compile(r"github\.com/" + repo + r"/(?:blob|tree)/v\d+\.\d+\.\d+" + _URL_CHAR + "*")
+    needles: List[Tuple[str, str]] = []
+    if starter:
+        needles += [
+            ("pages", owner + r"\.github\.io/" + name + r"(?![A-Za-z0-9_-])"),
+            ("baseurl", r'baseurl:(?P<baseurl_gap>[ \t]*)"/' + name + '"'),
+        ]
+    needles += [
+        ("url", r"github\.com/" + repo + _REPO_TAILS),
+        ("config", r"^(?P<config_head>[ \t]*repository:[ \t]*[\"']?)" + repo + r"(?=[\"']?[ \t]*$)"),
+    ]
+    if starter:
+        needles.append(("repo", r"(?<![A-Za-z0-9._-])" + repo + r"(?![A-Za-z0-9_-])"))
+    needles.append(("prefix", r"(?<![A-Za-z0-9])" + re.escape(old["issue_prefix"]) + r"-(?=NN|\d)"))
+    if starter:
+        needles.append(("name", r"(?<![A-Za-z0-9_-])" + name + r"(?![A-Za-z0-9_-])"))
+        if old["description"]:
+            needles.append(("description", re.escape(old["description"])))
+    combined = re.compile("|".join(f"(?P<{key}>{pattern})" for key, pattern in needles), re.MULTILINE)
+
+    def replace(match: "re.Match[str]") -> str:
+        key = match.lastgroup
+        if key == "pages":
+            return f"{new_owner}.github.io/{new['name']}"
+        if key == "baseurl":
+            return f'baseurl:{match.group("baseurl_gap")}"/{new["name"]}"'
+        if key == "url":
+            return f"github.com/{new['repository']}"
+        if key == "config":
+            return match.group("config_head") + new["repository"]
+        if key == "repo":
+            return new["repository"]
+        if key == "prefix":
+            return new["issue_prefix"] + "-"
+        if key == "name":
+            return new["name"]
+        return new["description"]
+
+    out: List[str] = []
+    start = 0
+    for keep in pinned.finditer(text):
+        out.append(combined.sub(replace, text[start:keep.start()]))
+        out.append(keep.group(0))
+        start = keep.end()
+    out.append(combined.sub(replace, text[start:]))
+    return "".join(out)
+
+
+def rewrite_identity(text: str, pairs: Sequence[RewritePair], starter: bool = False) -> str:
+    """Rewrite each template identity of `pairs` to its product identity, in order (spec 2.3).
+
+    Every file: `github.com/<owner>/<name>` followed by `.git`, `/issues`, `/pulls`, `/actions`,
+    `/blob/master`, `/tree/master` or the end of the URL; the `repository:` value of a site config;
+    `<PREFIX>-` followed by `NN` or a digit, not after a letter or digit.
+    Starter files (`starter=True`, onboarding only) also: `<owner>.github.io/<name>`, `baseurl: "/<name>"`,
+    the bare `<owner>/<name>`, the name as a whole token, and the description.
+    Links pinned to a template release (`/blob/v<semver>/`, `/tree/v<semver>/`) are never rewritten.
+    Each pair rewrites in 1 pass, so a new value that holds the old value is not rewritten again."""
+    for pair in pairs:
+        text = _rewrite_pair(text, pair.old, pair.new, starter)
+    return text
+
+
+# --------------------------------------------------------------------------- shared eval questions
+
+SHARED_QUESTIONS_MIN = 2
+_QUESTION_KEYS = ("item_id", "intent", "expected_domain", "acceptable_domains", "category", "description")
+
+
+class Question(TypedDict):
+    item_id: str
+    intent: str
+    expected_domain: Optional[str]
+    acceptable_domains: List[str]
+    category: str
+    description: str
+
+
+def parse_questions(data: object) -> List[Question]:
+    """Validate a decoded eval question file (a list of question objects). Raise ValueError listing every problem."""
+    if not isinstance(data, list):
+        raise ValueError("the question file must hold a JSON list of question objects")
+    problems: List[str] = []
+    questions: List[Question] = []
+    for index, item in enumerate(data):
+        where = f"question {index}"
+        if not isinstance(item, dict) or set(item) != set(_QUESTION_KEYS):
+            problems.append(f"{where}: must be an object with exactly the keys " + ", ".join(_QUESTION_KEYS))
+            continue
+        domain = item["expected_domain"]
+        acceptable = item["acceptable_domains"]
+        if not all(isinstance(item[k], str) and item[k] for k in ("item_id", "intent", "category", "description")):
+            problems.append(f"{where}: item_id, intent, category and description must be non-empty strings")
+        elif domain is not None and not isinstance(domain, str):
+            problems.append(f"{where}: expected_domain must be a string or null")
+        elif not isinstance(acceptable, list) or not all(isinstance(d, str) for d in acceptable):
+            problems.append(f"{where}: acceptable_domains must be a list of strings")
+        else:
+            questions.append(Question(
+                item_id=item["item_id"], intent=item["intent"], expected_domain=domain,
+                acceptable_domains=list(acceptable), category=item["category"], description=item["description"],
+            ))
+    if problems:
+        raise ValueError("; ".join(problems))
+    return questions
+
+
+def shared_packages(file_map: FileMap, paths: Iterable[str]) -> List[str]:
+    """The packages whose rules file `packages/<name>/AGENTS.md` is in the shared group."""
+    found = set()
+    for path in paths:
+        parts = path.split("/")
+        if len(parts) == 3 and parts[0] == "packages" and parts[2] == "AGENTS.md":
+            if resolve_path(path, file_map).group == "shared":
+                found.add(f"packages/{parts[1]}")
+    return sorted(found)
+
+
+def shared_question_gaps(
+    questions: Sequence[Mapping[str, object]], packages: Sequence[str], minimum: int = SHARED_QUESTIONS_MIN
+) -> List[Tuple[str, int]]:
+    """Each shared package with fewer than `minimum` questions whose expected domain it is, with its count."""
+    counts = {package: 0 for package in packages}
+    for question in questions:
+        domain = question.get("expected_domain")
+        if isinstance(domain, str) and domain in counts:
+            counts[domain] += 1
+    return [(package, count) for package, count in sorted(counts.items()) if count < minimum]

@@ -1,0 +1,160 @@
+[
+  {
+    "item_id": "INTENT-001",
+    "intent": "Where is the auth middleware?",
+    "expected_domain": "packages/auth",
+    "acceptable_domains": [
+      "packages/auth",
+      "apps/api-gateway"
+    ],
+    "category": "Keyword",
+    "description": "Verify token signing, JWT verification, and auth middleware contract."
+  },
+  {
+    "item_id": "INTENT-002",
+    "intent": "How to configure PostgreSQL connection pool and transactions?",
+    "expected_domain": "packages/database",
+    "acceptable_domains": [
+      "packages/database"
+    ],
+    "category": "Keyword",
+    "description": "Verify database client pool, schema migrations, and transaction manager."
+  },
+  {
+    "item_id": "INTENT-003",
+    "intent": "Where are the API Gateway routing rules and rate limiting?",
+    "expected_domain": "apps/api-gateway",
+    "acceptable_domains": [
+      "apps/api-gateway"
+    ],
+    "category": "Keyword",
+    "description": "Verify public HTTP ingress, reverse proxying, and middleware pipeline execution."
+  },
+  {
+    "item_id": "INTENT-004",
+    "intent": "Frontend client state management and WCAG accessibility guidelines",
+    "expected_domain": "apps/web",
+    "acceptable_domains": [
+      "apps/web"
+    ],
+    "category": "Keyword",
+    "description": "Verify web client components, cookie token storage, and accessibility rules."
+  },
+  {
+    "item_id": "INTENT-010",
+    "intent": "Where do we check a user's JWT?",
+    "expected_domain": "packages/auth",
+    "acceptable_domains": [
+      "packages/auth"
+    ],
+    "category": "Paraphrase",
+    "description": "Auth, phrased without the word auth."
+  },
+  {
+    "item_id": "INTENT-011",
+    "intent": "How do we run several writes so they all succeed or none do?",
+    "expected_domain": "packages/database",
+    "acceptable_domains": [
+      "packages/database"
+    ],
+    "category": "Paraphrase",
+    "description": "Transactions, phrased without database keywords."
+  },
+  {
+    "item_id": "INTENT-012",
+    "intent": "Which service receives every public HTTP request first and throttles abusive callers?",
+    "expected_domain": "apps/api-gateway",
+    "acceptable_domains": [
+      "apps/api-gateway"
+    ],
+    "category": "Paraphrase",
+    "description": "Gateway ingress and rate limiting, paraphrased."
+  },
+  {
+    "item_id": "INTENT-013",
+    "intent": "How should the browser app keep session credentials and support screen readers?",
+    "expected_domain": "apps/web",
+    "acceptable_domains": [
+      "apps/web"
+    ],
+    "category": "Paraphrase",
+    "description": "Web token storage and accessibility, paraphrased."
+  },
+  {
+    "item_id": "INTENT-018",
+    "intent": "API returns 500 when the DB pool is exhausted",
+    "expected_domain": "apps/api-gateway",
+    "acceptable_domains": [
+      "apps/api-gateway",
+      "packages/database"
+    ],
+    "category": "Cross-domain",
+    "description": "Gateway symptom, database cause."
+  },
+  {
+    "item_id": "INTENT-019",
+    "intent": "Reject requests with expired tokens at the edge",
+    "expected_domain": "packages/auth",
+    "acceptable_domains": [
+      "packages/auth",
+      "apps/api-gateway"
+    ],
+    "category": "Cross-domain",
+    "description": "Token verification enforced at the gateway."
+  },
+  {
+    "item_id": "INTENT-020",
+    "intent": "Login form stores the token after sign-in",
+    "expected_domain": "apps/web",
+    "acceptable_domains": [
+      "apps/web",
+      "packages/auth"
+    ],
+    "category": "Cross-domain",
+    "description": "Web login flow that touches token handling."
+  },
+  {
+    "item_id": "INTENT-021",
+    "intent": "Log the correlation ID for failed gateway requests",
+    "expected_domain": "apps/api-gateway",
+    "acceptable_domains": [
+      "apps/api-gateway",
+      "packages/common"
+    ],
+    "category": "Cross-domain",
+    "description": "Gateway failures that use the shared logger."
+  },
+  {
+    "item_id": "INTENT-022",
+    "intent": "Migrate the schema and expose the error type for failed queries",
+    "expected_domain": "packages/database",
+    "acceptable_domains": [
+      "packages/database",
+      "packages/common"
+    ],
+    "category": "Cross-domain",
+    "description": "Database migration plus shared error classes."
+  },
+  {
+    "item_id": "INTENT-024",
+    "intent": "Which lock must I hold before editing the auth package?",
+    "expected_domain": "root",
+    "acceptable_domains": [
+      "root",
+      "packages/auth"
+    ],
+    "category": "Cross-domain",
+    "description": "File locks (root) for an auth change."
+  },
+  {
+    "item_id": "INTENT-025",
+    "intent": "Show a friendly message in the UI when the API rate limit returns 429",
+    "expected_domain": "apps/web",
+    "acceptable_domains": [
+      "apps/web",
+      "apps/api-gateway"
+    ],
+    "category": "Cross-domain",
+    "description": "Web error display for a gateway rate limit."
+  }
+]

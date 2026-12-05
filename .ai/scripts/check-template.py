@@ -7,7 +7,9 @@ In the template (`template` is null in .ai/template-sync/project.json):
   .ai/template-sync/files.json;
 - no shared file, and no starter file outside `reset_on_onboard`, cites a template history id
   (the upper-case head of a history file name, or `<PREFIX>-<digits>`) or holds the issue prefix
-  in another form than the placeholder `<PREFIX>-NN`. project.json itself holds the prefix and is skipped.
+  in another form than the placeholder `<PREFIX>-NN`. project.json itself holds the prefix and is skipped;
+- .ai/template-sync/evals-shared.json holds min 2 eval questions for each shared package (a package
+  whose `packages/<name>/AGENTS.md` is shared), so a product keeps a non-empty eval set after onboarding.
 In a product repository (`template` is set) it prints status SKIP and exits 0.
 
 Thin shell around the pure core in template_sync.py. JSON output only; exit 0 = PASS or SKIP, 1 = FAIL.
@@ -28,6 +30,7 @@ import template_sync  # noqa: E402
 
 MAP_FILE = ".ai/template-sync/files.json"
 PROJECT_FILE = ".ai/template-sync/project.json"
+SHARED_QUESTIONS_FILE = ".ai/template-sync/evals-shared.json"
 
 
 def is_product(project: template_sync.Project) -> bool:
@@ -38,7 +41,8 @@ def is_product(project: template_sync.Project) -> bool:
 class TemplateMapValidator(BaseAgenticValidator):
     rule_name: str = (
         "Every tracked template file belongs to exactly 1 group in .ai/template-sync/files.json, "
-        "and no shared or kept starter file cites a template history id"
+        "no shared or kept starter file cites a template history id, "
+        "and every shared package has min 2 shared eval questions"
     )
     validator_name: str = "check_template"
     prefix: str = ""
@@ -99,6 +103,26 @@ class TemplateMapValidator(BaseAgenticValidator):
             )
         if report.ok:
             self._check_history_ids(paths, file_map)
+        self._check_shared_questions(paths, file_map)
+
+    def _check_shared_questions(self, paths: List[str], file_map: template_sync.FileMap) -> None:
+        packages = template_sync.shared_packages(file_map, paths)
+        if not packages:
+            return
+        try:
+            questions = template_sync.parse_questions(self._read_json(SHARED_QUESTIONS_FILE))
+        except (OSError, ValueError) as exc:
+            self.add_violation(file=SHARED_QUESTIONS_FILE, message=f"{SHARED_QUESTIONS_FILE}: {exc}",
+                               fix="Write the shared eval questions as a JSON list of question objects.")
+            return
+        for package, count in template_sync.shared_question_gaps(questions, packages):
+            self.add_violation(
+                file=SHARED_QUESTIONS_FILE,
+                message=f"{package} has {count} shared eval question(s); the minimum is "
+                        f"{template_sync.SHARED_QUESTIONS_MIN}.",
+                fix=f"Add questions with expected_domain {package!r} to {SHARED_QUESTIONS_FILE}.",
+            )
+        self.metadata["shared_questions"] = len(questions)
 
     def _scanned(self, path: str, file_map: template_sync.FileMap) -> bool:
         if path == PROJECT_FILE:

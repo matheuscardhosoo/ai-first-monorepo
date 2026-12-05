@@ -103,6 +103,30 @@ class PlanOnboardingTest(unittest.TestCase):
         self.assertEqual(plan.reset, [])
 
 
+    def test_rewrite_lists_changed_shared_and_starter_text_files(self) -> None:  # @B-004-6
+        template = template_sync.Identity(
+            name="tmpl", repository="someone/tmpl", description="The template.", issue_prefix="TPL"
+        )
+        texts = {
+            "Makefile": "# see TPL-NN and https://github.com/someone/tmpl/issues\n",
+            "AGENTS.md": "# tmpl\n\nThe template.\n",
+            "docs/plans/README.md": "# no identity here\n",
+            "CHANGELOG.md": "- TPL-1: reset, not rewritten\n",
+            "packages/auth/a.py": "# TPL-NN deleted, not rewritten\n",
+        }
+        plan = template_sync.plan_onboarding(self.file_map, list(texts), self.answers, texts=texts, template=template)
+        self.assertEqual(plan.rewrite, ["AGENTS.md", "Makefile"])
+        self.assertEqual(plan.rewritten["Makefile"], "# see XYZ-NN and https://github.com/acme/invoice-hub/issues\n")
+        self.assertEqual(plan.rewritten["AGENTS.md"], "# invoice-hub\n\nInvoices.\n")
+
+
+class ChangelogStartTest(unittest.TestCase):
+    def test_start_changelog_has_an_empty_unreleased_section_and_the_template_version(self) -> None:
+        text = template_sync.changelog_start("someone/tmpl", "v1.2.3")
+        self.assertIn("Started from template someone/tmpl v1.2.3.", text)
+        self.assertTrue(text.rstrip().endswith("## [Unreleased]"), text)
+
+
 class ValidateAnswersTest(unittest.TestCase):
     def good(self) -> Dict[str, Optional[str]]:
         return {"name": "invoice-hub", "owner": "acme", "description": "Invoices.", "prefix": "XYZ"}
@@ -194,17 +218,24 @@ class OnboardCopyTest(unittest.TestCase):
         ).stdout.decode("utf-8")
         for rel in sorted({p for p in out.split("\0") if p}):
             src = os.path.join(REPO_ROOT, rel)
-            if not os.path.isfile(src) or os.path.islink(src):
-                continue
             dst = os.path.join(cls.pristine, rel)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copyfile(src, dst)
+            if os.path.islink(src):  # keep links as links, like a clone (.claude/skills)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                os.symlink(os.readlink(src), dst)
+            elif os.path.isfile(src):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)  # keeps the exec bit of scripts
         _git(cls.pristine, "init", "-q", "-b", "master")
         # No background gc or maintenance: it would repack objects while setUp copies the repository.
         _git(cls.pristine, "config", "gc.auto", "0")
         _git(cls.pristine, "config", "maintenance.auto", "false")
         _git(cls.pristine, "add", "-A")
         _git(cls.pristine, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "copy")
+        # Like a repository made with the template button: an `origin` that holds `master`.
+        origin = os.path.join(os.path.realpath(cls._tmp.name), "origin.git")
+        _git(cls.pristine, "clone", "-q", "--bare", cls.pristine, origin)
+        _git(cls.pristine, "remote", "add", "origin", origin)
+        _git(cls.pristine, "fetch", "-q", "origin")
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -242,9 +273,21 @@ class OnboardCopyTest(unittest.TestCase):
         with open(os.path.join(self.repo, ".ai", "template-sync", "files.json"), encoding="utf-8") as f:
             return json.load(f)["groups"]["history"]
 
+    def onboard_in_process(self, fail: str = "") -> "tuple[int, List[List[str]], str, str]":
+        """Run onboarding in this process with the finish steps recorded, not run."""
+        calls: List[List[str]] = []
+
+        def run_cmd(cmd: List[str]) -> int:
+            calls.append(cmd)
+            return 2 if " ".join(cmd) == fail else 0
+
+        out, err = io.StringIO(), io.StringIO()
+        code = onboard.run(self.repo, dict(ANSWERS), interactive=False, out=out, err=err, run_cmd=run_cmd)
+        return code, calls, out.getvalue(), err.getvalue()
+
     def test_apply_removes_examples_and_history(self) -> None:  # @B-004-4
-        result = self.run_onboard(ANSWERS)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        code, _, out, err = self.onboard_in_process()
+        self.assertEqual(code, 0, out + err)
         for gone in ("apps/web", "apps/api-gateway", "packages/auth", "packages/database"):
             self.assertFalse(self.exists(gone), gone)
         for kept in ("packages/common", "packages/context-router", "packages/agent-evals"):
@@ -261,6 +304,40 @@ class OnboardCopyTest(unittest.TestCase):
         self.assertEqual(
             project["template"], {"repository": PROJECT["identity"]["repository"], "version": PROJECT["version"]}
         )
+
+    def test_full_onboarding_asks_nothing_and_ends_green(self) -> None:  # @B-004-6, @B-004-8
+        answers = {"NAME": "invoice-hub", "OWNER": "acme", "DESCRIPTION": "Invoices for small shops.", "PREFIX": "INV"}
+        result = self.run_onboard(answers, use_make=True)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output[-4000:])
+        for hint in onboard.HINTS.values():  # no question asked
+            self.assertNotIn(hint, output)
+        self.assertIn("verify: all gates passed", output)
+        self.assertIn("branch protection", result.stdout)
+        # @B-004-6: no template repository link left, except links pinned to a template release.
+        template_repo = PROJECT["identity"]["repository"]
+        left = []
+        for top in ("README.md", "AGENTS.md", "docs"):
+            full = os.path.join(self.repo, top)
+            files = [full] if os.path.isfile(full) else [os.path.join(d, f) for d, _, fs in os.walk(full) for f in fs]
+            for path in files:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    for number, line in enumerate(f, 1):
+                        if template_repo in line and "/blob/v" not in line:
+                            left.append(f"{os.path.relpath(path, self.repo)}:{number}")
+        self.assertEqual(left, [])
+        with open(os.path.join(self.repo, "docs", "index.md"), encoding="utf-8") as f:
+            self.assertIn("https://github.com/acme/invoice-hub/blob/master/AGENTS.md", f.read())
+        with open(os.path.join(self.repo, ".github", "ISSUE_TEMPLATE", "agent-task.yml"), encoding="utf-8") as f:
+            self.assertIn('title: "INV-NN: "', f.read())
+        with open(os.path.join(self.repo, ".ai", "template-sync", "project.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["template"]["version"], PROJECT["version"])
+        with open(os.path.join(self.repo, "packages", "agent-evals", "expected.json"), encoding="utf-8") as f:
+            golden = json.load(f)
+        with open(os.path.join(self.repo, ".ai", "template-sync", "evals-shared.json"), encoding="utf-8") as f:
+            shared_ids = {q["item_id"] for q in json.load(f)}
+        self.assertGreater(len(shared_ids), 0)
+        self.assertEqual(set(golden), shared_ids)  # the golden ranks now hold the shared questions only
 
     def test_preview_changes_nothing(self) -> None:  # @B-004-5
         result = self.run_onboard({**ANSWERS, "PREVIEW": "1"}, use_make=True)
@@ -283,8 +360,26 @@ class OnboardCopyTest(unittest.TestCase):
         self.assertIn("name is required", result.stderr)
         self.assert_unchanged()
 
+    def test_finish_steps_run_in_order_then_host_steps_print(self) -> None:  # @B-004-8
+        code, calls, out, err = self.onboard_in_process()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(calls, [["make", "index-context"], ["make", "eval-accept"], ["make", "verify"]])
+        for step in ("ready", "branch protection", "merge style"):
+            self.assertIn(step, out)
+        with open(os.path.join(self.repo, "packages", "agent-evals", "datasets-product.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), [])
+        with open(os.path.join(self.repo, "CHANGELOG.md"), encoding="utf-8") as f:
+            self.assertIn(f"Started from template {PROJECT['identity']['repository']} {PROJECT['version']}.", f.read())
+
+    def test_failed_finish_step_stops_and_names_it(self) -> None:
+        code, calls, out, err = self.onboard_in_process(fail="make eval-accept")
+        self.assertEqual(code, 1)
+        self.assertEqual(calls, [["make", "index-context"], ["make", "eval-accept"]])
+        self.assertIn("make eval-accept failed", err)
+        self.assertNotIn("branch protection", out)
+
     def test_second_run_keeps_owner_work(self) -> None:  # @B-004-9
-        self.assertEqual(self.run_onboard(ANSWERS).returncode, 0)
+        self.assertEqual(self.onboard_in_process()[0], 0)
         for rel in ("packages/billing/AGENTS.md", "docs/epics/EPIC-001.md"):
             os.makedirs(os.path.dirname(os.path.join(self.repo, rel)), exist_ok=True)
             with open(os.path.join(self.repo, rel), "w", encoding="utf-8") as f:
@@ -319,7 +414,9 @@ class OnboardCopyTest(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         env = dict(ANSWERS)
-        code = onboard.run(self.repo, env, interactive=False, out=out, err=err, remove=failing_remove)
+        code = onboard.run(
+            self.repo, env, interactive=False, out=out, err=err, remove=failing_remove, run_cmd=lambda cmd: 0
+        )
         self.assertEqual(code, 1)
         self.assertIn("disk full", err.getvalue())
         self.assertIn("git restore . && git clean -fd", err.getvalue())

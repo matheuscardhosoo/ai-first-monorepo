@@ -27,6 +27,9 @@ def _load(name: str, filename: str):
 
 
 template_sync = _load("template_sync", "template_sync.py")
+SHARED_QUESTIONS_FILE = os.path.join(REPO_ROOT, ".ai", "template-sync", "evals-shared.json")
+with open(PROJECT_FILE, encoding="utf-8") as _handle:
+    IN_TEMPLATE = json.load(_handle)["template"] is None
 
 
 def _map(**groups: list) -> dict:
@@ -158,6 +161,7 @@ class ParseProjectTest(unittest.TestCase):
             template_sync.parse_project(data)
 
 
+@unittest.skipUnless(IN_TEMPLATE, "the file map gate runs in the template only; this repository is onboarded")
 class RepositoryMapTest(unittest.TestCase):
     """The committed map covers this repository (the check-template gate in test form)."""
 
@@ -176,6 +180,50 @@ class RepositoryMapTest(unittest.TestCase):
         with open(PROJECT_FILE, encoding="utf-8") as handle:
             project = template_sync.parse_project(json.load(handle))
         self.assertIsNone(project["template"])
+
+
+def _question(item_id: str, domain: object) -> dict:
+    return {"item_id": item_id, "intent": "q", "expected_domain": domain, "acceptable_domains": [],
+            "category": "Keyword", "description": "d"}
+
+
+class SharedQuestionsTest(unittest.TestCase):
+    """check-template: min 2 shared eval questions per shared package."""
+
+    def test_shared_packages_are_the_packages_whose_rules_file_is_shared(self) -> None:
+        file_map = template_sync.parse_file_map(_map(
+            shared=["packages/common/", "packages/kit/AGENTS.md", "packages/README.md"],
+            example=["packages/auth/"],
+        ))
+        paths = ["packages/common/AGENTS.md", "packages/kit/AGENTS.md", "packages/auth/AGENTS.md",
+                 "packages/common/x/AGENTS.md", "packages/README.md"]
+        self.assertEqual(template_sync.shared_packages(file_map, paths), ["packages/common", "packages/kit"])
+
+    def test_a_package_with_less_than_2_questions_is_reported(self) -> None:
+        questions = [_question("Q-1", "packages/common"), _question("Q-2", "packages/common"),
+                     _question("Q-3", "packages/kit"), _question("Q-4", None), _question("Q-5", "root")]
+        gaps = template_sync.shared_question_gaps(questions, ["packages/common", "packages/kit", "packages/new"])
+        self.assertEqual(gaps, [("packages/kit", 1), ("packages/new", 0)])
+
+    def test_enough_questions_give_no_gap(self) -> None:
+        questions = [_question(f"Q-{n}", "packages/common") for n in range(2)]
+        self.assertEqual(template_sync.shared_question_gaps(questions, ["packages/common"]), [])
+
+    def test_malformed_question_file_is_rejected(self) -> None:
+        for data in ({"a": 1}, [{"item_id": "Q-1"}], [_question("Q-1", 3)]):
+            with self.assertRaises(ValueError, msg=repr(data)):
+                template_sync.parse_questions(data)
+
+    @unittest.skipUnless(IN_TEMPLATE, "the shared questions are checked in the template only")
+    def test_committed_shared_questions_cover_every_shared_package(self) -> None:  # @B-004-8
+        with open(MAP_FILE, encoding="utf-8") as handle:
+            file_map = template_sync.parse_file_map(json.load(handle))
+        with open(SHARED_QUESTIONS_FILE, encoding="utf-8") as handle:
+            questions = template_sync.parse_questions(json.load(handle))
+        listed = subprocess.run(["git", "ls-files"], cwd=REPO_ROOT, check=True, capture_output=True, text=True)
+        packages = template_sync.shared_packages(file_map, listed.stdout.splitlines())
+        self.assertEqual(packages, ["packages/agent-evals", "packages/common", "packages/context-router"])
+        self.assertEqual(template_sync.shared_question_gaps(questions, packages), [])
 
 
 class CheckTemplateScriptTest(unittest.TestCase):
