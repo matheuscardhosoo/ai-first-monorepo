@@ -343,6 +343,41 @@ class FinishTest(RepoTestCase):
         _git(self.main, "push", "-q", "origin", ":aif-99-add-the-thing-to")
         self.assertEqual(lock_adopt.adopt(self.main).adopted, {})
 
+    def delete_branch_on_origin(self):
+        """GitHub auto-delete: the head branch is gone on origin after the merge."""
+        _git(self.main, "push", "-q", "origin", ":aif-99-add-the-thing-to")
+
+    def test_deleted_branch_merged_into_master_is_cleaned_up(self):
+        """AIF-36 (a): HEAD is on origin/master and the branch was deleted on origin."""
+        _git(self.wt, "push", "-q", "origin", "HEAD:refs/heads/master")
+        self.delete_branch_on_origin()
+        code = self.finish()
+        self.assertEqual(code, 0)
+        self.assertNotIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), [])
+        self.assertNotIn("refs/heads/aif-99-add-the-thing-to", _git(self.origin, "for-each-ref"))
+
+    def test_deleted_unmerged_branch_is_refused(self):
+        """AIF-36 (b): the branch was deleted on origin, but nothing was merged."""
+        self.delete_branch_on_origin()
+        err = io.StringIO()
+        with redirect_stderr(err):
+            code = self.finish()
+        self.assertEqual(code, 1)
+        self.assertIn("push it first", err.getvalue())
+        self.assertIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+
+    def test_deleted_branch_squash_merged_is_cleaned_up(self):
+        """AIF-36 (c): squash merge (HEAD not on master), PR merged, branch deleted on origin."""
+        self.squash_merge_to_master()
+        self.delete_branch_on_origin()
+        code = self.finish(pr_merged=lambda branch: branch == "aif-99-add-the-thing-to")
+        self.assertEqual(code, 0)
+        self.assertNotIn(self.wt, self.worktrees())
+        self.assertEqual(self.registry_plans(), [])
+        self.assertNotIn("refs/heads/aif-99-add-the-thing-to", _git(self.origin, "for-each-ref"))
+
     def test_unknown_plan_is_usage_error(self):
         err = io.StringIO()
         with redirect_stderr(err):
