@@ -235,7 +235,7 @@ class ProposalTest(unittest.TestCase):
             "CHANGELOG.md": _template_changelog("## [v0.1.0] - 2026-12-01\n- First release.\n"),
             "docs/guide.md": "# Guide\n1. Plan.\n",
             "docs/tool.sh": "echo tool\n",
-            "docs/epics/EPIC-001.md": "# Template epic\n",
+            "docs/epics/first-epic.md": "# Template epic\n",
         }
         _write(self.template, base)
         _commit(self.template, "v0.1.0")
@@ -266,9 +266,9 @@ class ProposalTest(unittest.TestCase):
             ".ai/template-sync/project.json": _project("tmpl-repo", "tmpl-owner/tmpl-repo", "v0.2.0", None),
             "CHANGELOG.md": _template_changelog(V2_NOTES, "## [v0.1.0] - 2026-12-01\n- First release.\n"),
             "docs/guide.md": "# Guide\n1. Plan.\n2. See https://github.com/tmpl-owner/tmpl-repo/issues (XYZ-NN).\n",
-            "docs/epics/EPIC-002.md": "# Another template epic\n",
-            "docs/specs/SPEC-002.md": "# Template spec\n",
-            "docs/plans/PLAN-XYZ-2-01.md": "# Template plan\n",
+            "docs/epics/second-epic.md": "# Another template epic\n",
+            "docs/specs/a-spec.md": "# Template spec\n",
+            "docs/plans/a-plan.md": "# Template plan\n",
             "docs/backlog/idea.md": "# Template backlog\n",
         })
 
