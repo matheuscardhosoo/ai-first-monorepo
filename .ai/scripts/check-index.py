@@ -30,7 +30,11 @@ INDEX_FILE = "INDEX.json"
 MAP_FILE = "MAP.md"
 VOLATILE_KEYS = ("generated_at",)
 WORKTREE_DIRS = (".claude/worktrees/",)
-FIX = "Run make index-context, then stage INDEX.json and MAP.md with your AGENTS.md change."
+FIX = (
+    "Run make index-context, then stage INDEX.json and MAP.md with your AGENTS.md change. "
+    "make index-context also reads AGENTS.md files in nested worktrees (.claude/worktrees/): "
+    "run it from a checkout without nested worktrees."
+)
 
 
 def _without_volatile(data: Dict[str, Any]) -> Dict[str, Any]:

@@ -6,7 +6,7 @@ spec_id: ""
 status: "completed"
 agent_id: "claude-opus-5-5-local-aif-33"
 created_at: "2026-12-05T06:46:28Z"
-last_checkpoint: "2026-12-05T11:45:00Z"
+last_checkpoint: "2026-12-05T12:30:00Z"
 resume_count: 0
 fix_attempts: {"type-check: mypy cannot find context_router in test_check_index.py": 1}
 locked_files:
@@ -85,3 +85,5 @@ locked_files:
 - 2026-12-05T10:55Z · implement-issue · finish · make verify exit 0; mutation proof 4/4 fail · next: PR, lock-release
 - 2026-12-05T11:20Z · implement-issue · resume · fix review round 1 (CHANGELOG line, nested worktree scan, MAP/invalid-JSON tests, return types); CHANGELOG.md locked · next: failing tests
 - 2026-12-05T11:45Z · implement-issue · finish · review round 1 fixed: nested checkouts and .claude/worktrees/ skipped, 4 new tests, CHANGELOG line; make verify exit 0 · next: re-review
+- 2026-12-05T12:05Z · implement-issue · resume · review round 2: .git-rule test, indexer follow-up issue, CHANGELOG wording · next: move nested fixture
+- 2026-12-05T12:30Z · implement-issue · finish · review round 2 fixed: .git-rule test moved to nested/wt (mutation: 1 failed), CHANGELOG wording, FIX text, follow-up #57 filed; make verify exit 0 · next: re-review
