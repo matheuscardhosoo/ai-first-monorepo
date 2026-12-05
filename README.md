@@ -8,8 +8,8 @@ It gives you three things:
 2. **Guard rails.** One command, `make verify`, checks every rule. File locks stop two agents from editing the same file. A "two strikes" rule stops an agent from flailing.
 3. **A memory for agents.** Short rule files (`AGENTS.md`) sit next to the code they describe. A small search tool finds the right rules for a task, so an agent reads 2 files instead of crawling 200.
 
-> 📖 **Full illustrated guide:** <https://matheuscardhosoo.github.io/ai-first-monorepo/>
-> The guide also shows a live view of every epic, spec and plan in this repository.
+> 📖 **Full illustrated guide:** <https://matheuscardhosoo.github.io/ai-first-monorepo/> (source in [docs/](docs/index.md))
+> The guide also shows a [live view](https://matheuscardhosoo.github.io/ai-first-monorepo/guide/status.html) of every epic, spec and plan in this repository.
 
 ---
 
@@ -42,6 +42,45 @@ flowchart LR
 - **Small things skip the long road.** A typo fix or a small, clear change goes straight to an issue. The size of the problem picks the path (see [the four tiers](docs/guide/how-it-works.md#four-sizes-of-work)).
 - **Humans do only four things:** approve the Epic, approve the Spec, put the `ready` label on issues, and merge pull requests. Everything else is drafted by agents.
 - **Every step leaves a file.** A new agent session can pick up the work from the files alone.
+
+## Working with the agents
+
+You decide and approve. Agents do the work between your decisions. The faster and clearer your approvals, the faster the agents go.
+
+```mermaid
+flowchart TD
+    subgraph You["👤 You (human)"]
+        H1["Bring an idea or problem<br/>(plain words, no tech detail)"]
+        H2{"Approve the Epic<br/>product_approved"}
+        H3{"Approve the Spec<br/>tech_approved + ready label"}
+        H4{"Review and merge the PR<br/>(only humans merge)"}
+    end
+    subgraph Agents["🤖 Agents"]
+        A1["Write the Epic<br/>product-pipeline"]
+        A2["Design the Spec<br/>tech-design → slices, issues"]
+        A3["Build, test, self-review<br/>implement-issue or nightly-run"]
+        A4["Fix bugs, audit health<br/>debug-rca, tech-debt-audit"]
+    end
+    H1 --> A1 --> H2
+    H2 -->|approved| A2 --> H3
+    H2 -.->|feedback| A1
+    H3 -->|approved| A3 --> H4
+    H3 -.->|feedback| A2
+    H4 -->|merged| A4
+    H4 -.->|changes requested| A3
+    A4 -.->|findings become new ideas| H1
+```
+
+**Tips for the best results**
+
+1. **Describe the problem, not the fix.** Answer the grilling questions of `product-pipeline` fully: every vague answer comes back later as rework.
+2. **Read the Given/When/Then scenarios hardest.** Tests and issues are built from them, so a mistake there spreads everywhere.
+3. **In the Spec, check the failure modes and the slices.** Small, independent slices let agents work in parallel without lock collisions.
+4. **The `ready` label is your throttle.** Run `triage-issues` first; label only issues you would hand to a junior developer as written.
+5. **Let the nightly run do the batch work.** Label issues `ready` before the run, then review the morning report and the stacked PRs.
+6. **Review the PR against its acceptance criteria.** `review-pr` and `review-loop` have already done the line-by-line pass.
+7. **Answer a halted agent quickly.** An agent stops on a lock collision or after 2 failed fix attempts; that wait is the biggest bottleneck.
+8. **Route bugs through `debug-rca`.** Its reproduction test and RCA add a lesson to `docs/knowledge/`, so the next agent does not repeat the mistake.
 
 ## What is in the box
 
