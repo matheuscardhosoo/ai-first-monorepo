@@ -179,7 +179,7 @@ class StartTest(RepoTestCase):
         path = self.start().run()
         with open(os.path.join(path, ".ai", "cache", "plan-id"), encoding="utf-8") as f:
             self.assertEqual(f.read().strip(), "PLAN-AIF-99-01")
-        self.assertEqual(_git(path, "status", "--porcelain"), "")
+        self.assertNotIn(".ai/", _git(path, "status", "--porcelain", "--untracked-files=all"))
 
     def test_existing_plan_on_master_gets_next_number(self):
         """PR 55 review F3: a second run for the same issue must not overwrite PLAN-<id>-01."""

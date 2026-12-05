@@ -131,6 +131,32 @@ def render_plan(template: str, plan_id: str, issue: Issue, paths: Sequence[str],
     return text
 
 
+def next_plan_id(repo: str, ident: str, remote: str = "origin") -> str:
+    """PLAN-<ident>-NN with the first NN no plan uses yet (PR 55 review F3).
+
+    Taken numbers come from the plans on <remote>/master, the main checkout's
+    docs/plans/ and the plans that hold registry locks. A rerun for the same issue
+    never overwrites an earlier plan. A leftover worktree folder is not skipped:
+    add_worktree refuses it, so nothing in it is touched.
+    """
+    pattern = re.compile(rf"^PLAN-{re.escape(ident)}-(\d+)(?:\.md)?$")
+    names: List[str] = []
+    listed = _git(repo, ["ls-tree", "--name-only", f"{remote}/master", "docs/plans/"])
+    if listed.returncode == 0:
+        names += [os.path.basename(n) for n in listed.stdout.splitlines()]
+    plans_dir = os.path.join(repo, "docs", "plans")
+    if os.path.isdir(plans_dir):
+        names += os.listdir(plans_dir)
+    try:
+        names += [e.record.plan for e in lock_registry.read_registry(repo, remote).values() if not e.malformed]
+    except lock_registry.RegistryUnavailable as exc:
+        raise StartError(f"{exc}; fail closed, no lock was taken", 3) from None
+    except lock_registry.RegistryError as exc:
+        raise StartError(str(exc), 2) from None
+    taken = [int(m.group(1)) for m in (pattern.match(n) for n in names) if m]
+    return f"PLAN-{ident}-{max(taken, default=0) + 1:02d}"
+
+
 @dataclass
 class Start:
     repo: str
@@ -159,12 +185,13 @@ class Start:
             raise StartError(f"issue #{self.number} has no `ready` label; a human adds it")
         self.issue = issue
         self.ident = _queue.issue_id({"number": issue.number, "title": issue.title})
-        self.plan_id = f"PLAN-{self.ident}-01"
         self.branch = _queue.proposed_branch(self.ident, issue.title)
-        self.path = os.path.join(worktree_root(self.repo), self.plan_id)
 
     def fetch(self) -> None:
         _must(_git(self.repo, ["fetch", "--quiet", self.remote, "master"]), f"git fetch {self.remote} master", 3)
+        # The plan id is chosen after the fetch, so a plan already merged to master counts.
+        self.plan_id = next_plan_id(self.repo, self.ident, self.remote)
+        self.path = os.path.join(worktree_root(self.repo), self.plan_id)
 
     def add_worktree(self) -> None:
         if os.path.lexists(self.path):
@@ -209,6 +236,10 @@ class Start:
 
     def setup(self) -> None:
         os.makedirs(os.path.join(self.path, ".ai", "cache"), exist_ok=True)
+        # The edit hook (.claude/hooks/before-edit.sh) reads the plan id from here when
+        # AI_PLAN_ID is not set. `.ai/cache/` is git-ignored.
+        with open(os.path.join(self.path, lock_registry.PLAN_ID_FILE), "w", encoding="utf-8") as f:
+            f.write(self.plan_id + "\n")
         commands = list(DEFAULT_SETUP if self.setup_commands is None else self.setup_commands)
         if self.setup_commands is None and os.path.isdir(os.path.join(main_checkout(self.repo), ".codegraph")):
             has_target = _git(self.path, ["grep", "-q", "^code-index:", "--", "Makefile"]).returncode == 0

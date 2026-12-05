@@ -6,6 +6,9 @@
 #   - locked by this plan     -> exit 0, silent.
 #   - not locked by anyone    -> exit 0 with a warning: add the path and re-acquire.
 #   - no plan id ($AI_PLAN_ID or .ai/cache/plan-id) -> exit 0 with a warning.
+# The worktree is the one that holds the edited file (git rev-parse --show-toplevel from
+# its folder), not $CLAUDE_PROJECT_DIR: `make agent-start` worktrees live outside it, in
+# ../<repo>-wt/<plan-id>, and write their plan id to .ai/cache/plan-id.
 # The plan id is what `make agent-start` prints. This hook gates only edits to locked
 # paths. Do NOT turn it into a Read, Grep or Bash deny hook (see after-edit.sh).
 # Any internal error or an unreachable registry exits 0: a broken hook must not
@@ -19,6 +22,7 @@ HOOK_INPUT="$INPUT" HOOK_ROOT="$ROOT" HOOK_REPO="$HOOK_REPO" python3 -I - <<'PY'
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 
 
@@ -28,14 +32,31 @@ def warn(message):
         "hookEventName": "PreToolUse", "additionalContext": message}}))
 
 
+def worktree_of(full):
+    """The git worktree that holds `full` (a file that may not exist yet), or ''."""
+    folder = os.path.dirname(full)
+    while folder and not os.path.isdir(folder):
+        parent = os.path.dirname(folder)
+        if parent == folder:
+            return ""
+        folder = parent
+    try:
+        top = subprocess.run(["git", "-C", folder, "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return os.path.realpath(top.stdout.strip()) if top.returncode == 0 and top.stdout.strip() else ""
+
+
 try:
     data = json.loads(os.environ.get("HOOK_INPUT", ""))
     path = data["tool_input"]["file_path"]
     if not isinstance(path, str) or not path:
         sys.exit(0)
-    root = os.path.realpath(os.environ["HOOK_ROOT"])
-    full = path if os.path.isabs(path) else os.path.join(root, path)
-    rel = os.path.relpath(os.path.realpath(full), root).replace(os.sep, "/")
+    project = os.path.realpath(os.environ["HOOK_ROOT"])
+    full = os.path.realpath(path if os.path.isabs(path) else os.path.join(project, path))
+    root = worktree_of(full) or project
+    rel = os.path.relpath(full, root).replace(os.sep, "/")
     if rel.startswith("../") or not rel.startswith(("apps/", "packages/")):
         sys.exit(0)
 
