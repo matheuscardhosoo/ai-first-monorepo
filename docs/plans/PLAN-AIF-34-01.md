@@ -31,6 +31,9 @@ locked_files:
   - path: "packages/context-router/context_router/watcher.py"
     mode: "exclusive"
     acquired_at: "2026-12-05T11:21:06Z"
+  - path: "packages/context-router/tests/test_resilience.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-05T12:10:00Z"
   - path: "packages/context-router/tests/test_indexer.py"
     mode: "exclusive"
     acquired_at: "2026-12-05T11:21:06Z"
@@ -52,6 +55,7 @@ locked_files:
 | `packages/context-router/tests/test_indexer.py` | exclusive | Step 1: 2 new tests |
 | `.ai/scripts/check-index.py` | exclusive | Step 4: remove the duplicated filter |
 | `packages/common/tests/test_check_index.py` | exclusive | Step 4: must keep passing (no planned edit) |
+| `packages/context-router/tests/test_resilience.py` | exclusive | Review finding 1: engine and watcher skip tests |
 | `CHANGELOG.md` | exclusive | Hard rule 12: one `[Unreleased]` line |
 | `docs/plans/PLAN-AIF-34-01.md` | exclusive | This plan |
 
@@ -62,6 +66,8 @@ locked_files:
 | Scanner skips `.claude/worktrees/` without `.git` | `packages/context-router/tests/test_indexer.py :: test_scanner_skips_claude_worktrees` | yes: same mutation → test fails |
 | Check and indexer agree (step 4) | `packages/common/tests/test_check_index.py` (existing tests) | N/A — existing tests |
 | Probe worktree does not change `MAP.md`/`INDEX.json` | command: probe in issue acceptance item 3, then `make check-index` | N/A — command |
+| Sync engine skips nested checkouts | `packages/context-router/tests/test_resilience.py :: test_sync_index_skips_nested_checkouts` | yes: old filter in `engine.py` → test fails |
+| Watcher skips nested checkouts | `packages/context-router/tests/test_resilience.py :: test_watcher_skips_nested_checkouts` | yes: old filter in `watcher.py` → test fails |
 | All gates | `make verify` | N/A — command |
 
 ## 4. Steps
@@ -95,3 +101,4 @@ make clean
 - 2026-12-05T11:30Z · implement-issue · plan · removed non-file paths that agent-start parsed from the issue (AGENTS.md, nested/wt, .claude/worktrees*); added CHANGELOG.md; re-took 8 locks · next: step 1
 - 2026-12-05T11:35Z · implement-issue · steps 1-4 · 2 new tests red then green; mutation (helper returns False) fails both; engine, watcher and check-index use the scanner rule · next: acceptance
 - 2026-12-05T11:40Z · implement-issue · acceptance · probe in .claude/worktrees/probe: MAP.md unchanged, INDEX.json only generated_at, make check-index exit 0 · next: make verify, PR
+- 2026-12-05T12:15Z · review-pr · fix · finding 1: engine and watcher tests added, each mutation-checked; finding 2: CHANGELOG line names all 4 call sites; finding 3 (unchanged lock on test_check_index.py) kept: the issue scope names it · next: verify, push
