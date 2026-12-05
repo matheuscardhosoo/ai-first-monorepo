@@ -79,6 +79,10 @@ check-knowledge: ## Check lessons-learned entries (date, evidence, rule, enforce
 check-context-budget: ## Check AGENTS.md files stay inside their size budget
 	@python3 .ai/scripts/check-context-budget.py
 
+.PHONY: check-index
+check-index: ## Check that INDEX.json and MAP.md match the AGENTS.md files
+	@python3 .ai/scripts/check-index.py
+
 .PHONY: check-agent-docs
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
@@ -144,7 +148,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-docs check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-index check-docs check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
