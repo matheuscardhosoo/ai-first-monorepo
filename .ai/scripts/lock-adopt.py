@@ -11,6 +11,10 @@ drift (F7). This script reads every `docs/plans/PLAN-*.md` on every branch of
 - A path another plan holds is reported as a conflict, even when its lease has
   expired: adoption never steals.
 - It reads branches by object id and writes no local ref.
+- The default branch (`master`) is skipped: a plan there is merged work. After a squash
+  merge its copy can still say in_progress (PR 55 review F5); that is not live work.
+- A plan that is completed, failed or rolled_back on any branch is finished, even if
+  another branch still has an older in_progress copy.
 
 Exit: 0 ok, 1 at least one conflict, 2 local git or plan error,
 3 origin unreachable or timed out, 4 origin rejected the push.
@@ -22,7 +26,7 @@ import os
 import posixpath
 import sys
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -38,6 +42,8 @@ from lock_registry import (  # noqa: E402
 
 PLANS_DIR = "docs/plans"
 HEADS = "refs/heads/"
+DEFAULT_BRANCH = "master"
+FINISHED = ("completed", "failed", "rolled_back")
 
 
 def _load_parse_frontmatter():
@@ -104,8 +110,11 @@ def in_progress_plans(repo: str, remote: str = "origin") -> Tuple[List[RemotePla
     branches = remote_branches(repo, remote)
     _fetch_missing(repo, remote, [sha for _, sha in branches])
     plans: Dict[str, RemotePlan] = {}
+    finished: Set[str] = set()
     warnings: List[str] = []
     for branch, sha in branches:
+        if branch == DEFAULT_BRANCH:
+            continue
         tree = _git(repo, ["ls-tree", "--name-only", sha, f"{PLANS_DIR}/"])
         if tree.returncode != 0:
             raise LocalGitError(f"cannot list {PLANS_DIR} on {branch}: {tree.stderr.strip()}")
@@ -121,6 +130,8 @@ def in_progress_plans(repo: str, remote: str = "origin") -> Tuple[List[RemotePla
             except frontmatter_error as exc:
                 warnings.append(f"{branch}:{name}: cannot read the frontmatter: {exc}")
                 continue
+            if data.get("status") in FINISHED:
+                finished.add(base[: -len(".md")])
             if data.get("status") != "in_progress":
                 continue
             items = data.get("locked_files", [])
@@ -136,7 +147,7 @@ def in_progress_plans(repo: str, remote: str = "origin") -> Tuple[List[RemotePla
                 path = (item.get("path", "") if isinstance(item, dict) else item).strip()
                 if path and path not in entry.paths:
                     entry.paths.append(path)
-    return [plans[key] for key in sorted(plans)], warnings
+    return [plans[key] for key in sorted(plans) if key not in finished], warnings
 
 
 def adopt(repo: str, remote: str = "origin", *, dry_run: bool = False, now: Optional[str] = None) -> AdoptReport:

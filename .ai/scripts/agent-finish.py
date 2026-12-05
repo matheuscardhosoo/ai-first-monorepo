@@ -4,6 +4,8 @@
 1. Refuse a dirty worktree, or a branch with commits that are not on origin.
 2. Set the plan's `status` (default `completed`). When it changes, commit the change and
    push it with an explicit refspec to the plan's own branch.
+   Run it before the merge so the status lands in the squash commit. After a squash
+   merge it warns that master's copy still says in_progress (lock-adopt skips master).
 3. Release the plan's locks. A plan with `release_on: "merge"` (public contract, Q3)
    keeps them until its branch is merged.
 4. `git worktree remove` when the branch is merged. An unmerged branch keeps its worktree
@@ -113,6 +115,13 @@ def finish(repo: str, plan: str, *, status: str = "completed", force: bool = Fal
     _git(wt, ["fetch", "--quiet", remote, "master"])
     merged = _git(wt, ["merge-base", "--is-ancestor", "HEAD", f"{remote}/master"]).returncode == 0
     merged = merged or pr_merged(branch)
+    if merged:
+        on_master = _git(wt, ["show", f"{remote}/master:{plan_rel}"])
+        if on_master.returncode == 0 and _frontmatter_value(on_master.stdout, "status") == "in_progress":
+            # Squash-merged before agent-finish ran: master keeps the in_progress copy.
+            # lock-adopt skips master, so it is not re-locked; a docs PR fixes the record.
+            say(f"warning: {remote}/master still has {plan} with status in_progress (merged before "
+                f"agent-finish). lock-adopt ignores master; open a docs PR that sets it to {status}.")
 
     if _frontmatter_value(text, "release_on") == "merge" and not merged:
         say(f"{plan} has release_on: merge and {branch} is not merged; locks kept")
