@@ -46,3 +46,8 @@ locked_files:
   - Removing the block → PASS. The file was rolled back; the golden file was NOT changed (R-007).
   - Human decision needed: (a) accept the new ranking with `make eval-accept` and a PR note, (b) put the numbers in `packages/agent-evals/AGENTS.md` instead, or (c) keep them only in `docs/evals/`.
   - Measured numbers for the block (`make eval`, 2026-12-04, this branch): top-1 72.4%, top-3 86.2%, no-match 100%, average router payload 764 tokens, mean latency 10.6 ms (EVAL-2026-12-04; 34.5 ms on a loaded machine in this run).
+- 2026-12-05T03:40:00Z · AIF-PR55 re-review · option (b) tried: block in `packages/agent-evals/AGENTS.md` (fits: 2,192 of 2,500 bytes). FAILED after 2 attempts, rolled back, golden unchanged (R-007).
+  - Attempt 1 (baseline numbers + "A PR that lowers any of these must say why"): `make eval-gate` FAIL, INTENT-026 ("What do I need to check before modifying files that another agent may be editing?") expected `root` at rank 2 → rank 3.
+  - Attempt 2 (same numbers, "Give the reason for any lower number"): same FAIL on INTENT-026.
+  - Numbers (`make eval`, 2026-12-05): top-1 72.4%, top-3 86.2%, no-match 100%, router context 1,028 tokens/query, latency 9.8 ms.
+  - Left for a human: (a) `make eval-accept` with a PR note, or (c) keep the numbers in `docs/evals/` only. Status stays `failed`.

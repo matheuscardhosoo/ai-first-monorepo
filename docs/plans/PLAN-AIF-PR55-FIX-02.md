@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-PR55-FIX-02"
 issue: "PR #55 re-review"
 epic_id: ""
 spec_id: "SPEC-AIF-12"
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-pr55-fix-02"
 created_at: "2026-12-05T03:00:00Z"
 last_checkpoint: "2026-12-05T03:00:00Z"
@@ -63,7 +63,7 @@ Traces to PR #55 (SPEC-AIF-12 S2–S6, AIF-08, AIF-13). Round 1 was PLAN-AIF-PR5
 
 ## 1. Pre-flight
 - [x] Work is the PR 55 re-review, requested by the human in session.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 
 ## 2. Findings
 | # | Finding | Fix |
@@ -79,6 +79,19 @@ Traces to PR #55 (SPEC-AIF-12 S2–S6, AIF-08, AIF-13). Round 1 was PLAN-AIF-PR5
 | D2 | AIF-13 step 5 block | add to `packages/agent-evals/AGENTS.md`; eval-gate must pass without changing the golden |
 
 ## 3. Test list
-(filled while working)
+| Finding | Test |
+|---|---|
+| R1 | `test_check_locks.py::RegistryCheckTest::test_done_plan_does_not_hold_its_files`; `test_agent_worktree.py::FinishTest::test_finish_after_squash_merge_is_not_relocked` (marker written) |
+| R2 | `test_agent_worktree.py::StartTest::test_rerun_with_leftover_branch_uses_a_numbered_branch` |
+| R3 | `test_lock_registry.py::LockAdoptTest::test_live_plan_on_master_is_adopted`, `test_done_plan_on_master_is_not_adopted` |
+| R4 | `test_lock_registry.py::StateTest::test_plan_id_file_wins_over_environment`; `test_before_edit_hook.py::test_worktree_plan_id_wins_over_session_env` |
+| R5 | `test_before_edit_hook.py::test_registry_module_comes_from_the_edited_worktree` |
+| R6 | `test_check_locks.py::RegistryCheckTest::test_lease_time_reuses_the_clock_cache` |
+| R7 | `test_lock_registry.py::OverlapTest::test_python_package_init_is_a_contract` |
+| D1 | `AI_MCP_EXTRA=codegraph make install-agents` prints `claude mcp add --scope local codegraph -- codegraph serve --mcp --no-telemetry`; `.mcp.json` unchanged |
+| D2 | `make eval-gate` (FAILED twice, rolled back; see PLAN-AIF-13-01) |
+
+All 10 new tests failed before the fixes (commit 8a48186).
 
 ## Run journal
+- 2026-12-05T03:45:00Z · R1–R7 fixed (be7c644, 38eb9a7, 19c2a5d); D1 proven; D2 failed after 2 attempts and was rolled back. New ref namespace `refs/ai-done/*` needs the same push permission as `refs/ai-locks/*`.
