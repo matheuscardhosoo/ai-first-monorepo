@@ -5,7 +5,7 @@
 #   - locked by another plan  -> exit 2: the edit is denied, stderr names the holder.
 #   - locked by this plan     -> exit 0, silent.
 #   - not locked by anyone    -> exit 0 with a warning: add the path and re-acquire.
-#   - no plan id ($AI_PLAN_ID or .ai/cache/plan-id) -> exit 0 with a warning.
+#   - no plan id (.ai/cache/plan-id of the edited worktree, else $AI_PLAN_ID) -> exit 0 with a warning.
 # The worktree is the one that holds the edited file (git rev-parse --show-toplevel from
 # its folder), not $CLAUDE_PROJECT_DIR: `make agent-start` worktrees live outside it, in
 # ../<repo>-wt/<plan-id>, and write their plan id to .ai/cache/plan-id.
@@ -60,7 +60,10 @@ try:
     if rel.startswith("../") or not rel.startswith(("apps/", "packages/")):
         sys.exit(0)
 
-    script = os.path.join(os.environ["HOOK_REPO"], ".ai", "scripts", "lock_registry.py")
+    # The edited worktree's own lock rules apply (PR 55 re-review R5); the project's copy is the fallback.
+    script = os.path.join(root, ".ai", "scripts", "lock_registry.py")
+    if not os.path.isfile(script):
+        script = os.path.join(os.environ["HOOK_REPO"], ".ai", "scripts", "lock_registry.py")
     spec = importlib.util.spec_from_file_location("lock_registry", script)
     registry = importlib.util.module_from_spec(spec)
     sys.modules["lock_registry"] = registry
