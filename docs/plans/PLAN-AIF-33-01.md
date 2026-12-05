@@ -3,12 +3,12 @@ plan_id: "PLAN-AIF-33-01"
 issue: "#53"
 epic_id: ""
 spec_id: ""
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-local-aif-33"
 created_at: "2026-12-05T06:46:28Z"
-last_checkpoint: "2026-12-05T06:46:50Z"
+last_checkpoint: "2026-12-05T10:55:00Z"
 resume_count: 0
-fix_attempts: {}
+fix_attempts: {"type-check: mypy cannot find context_router in test_check_index.py": 1}
 locked_files:
   - path: "docs/plans/PLAN-AIF-33-01.md"
     mode: "exclusive"
@@ -40,7 +40,7 @@ locked_files:
 
 ## 1. Pre-flight
 - [x] Issue #53 has the `ready` label.
-- [ ] `make check-locks` passes.
+- [x] `make check-locks` passes.
 - [x] Signatures verified: `RepositoryContextScanner.scan/build_topological_map/render_markdown_map`.
 
 ## 2. Locks
@@ -51,28 +51,32 @@ locked_files:
 ## 3. Test list
 | Behavior / acceptance item | Test (file :: name) | Mutation-checked |
 |---|---|---|
-| index matches -> 0 | test_check_index.py :: test_matching_index_passes | no |
-| AGENTS.md changed -> 1, message | test_check_index.py :: test_stale_index_fails | no |
-| only generated_at differs -> 0 | test_check_index.py :: test_generated_at_ignored | no |
-| INDEX.json missing -> 1 | test_check_index.py :: test_missing_index_fails | no |
+| index matches -> 0 | test_check_index.py :: test_matching_index_passes | yes |
+| AGENTS.md changed -> 1, message | test_check_index.py :: test_stale_index_fails | yes |
+| only generated_at differs -> 0 | test_check_index.py :: test_generated_at_ignored | yes |
+| INDEX.json missing -> 1 | test_check_index.py :: test_missing_index_fails | yes |
 
 ## 4. Steps
-- [ ] **Step 1:** failing tests — verify: `make test-domain DOMAIN=packages/common`
-- [ ] **Step 2:** .ai/scripts/check-index.py — verify: same, exit 0
-- [ ] **Step 3:** Makefile target + verify dep — verify: `make check-index`
-- [ ] **Step 4:** git-workflow bullet — verify: grep
-- [ ] **Step 5:** implement-issue edit — verify: grep
-- [ ] **Step 6:** docs/guide/reference.md — verify: `make check-docs`
+- [x] **Step 1:** failing tests — verify: `make test-domain DOMAIN=packages/common`
+- [x] **Step 2:** .ai/scripts/check-index.py — verify: same, exit 0
+- [x] **Step 3:** Makefile target + verify dep — verify: `make check-index`
+- [x] **Step 4:** git-workflow bullet — verify: grep
+- [x] **Step 5:** implement-issue edit — verify: grep
+- [x] **Step 6:** docs/guide/reference.md — verify: `make check-docs`
 
 ## 5. Rollback
 `git stash`; set status failed.
 
 ## Checkpoint
-- Phase: plan, BLOCKED at lock acquisition (step 0 of 6)
-- Next: human decides whether to proceed without the lock registry, then resume at step 1 (failing tests)
-- Decisions: base is origin/aif-ready-batch (stacked on PR #55).
-- Failed approaches: `make lock-acquire PLAN=PLAN-AIF-33-01` -> origin unreachable for refs/ai-locks push (HTTP 403 via the cloud proxy; branch push works). implement-issue step 3.5 says stop. `make check-locks` passes (no collision).
+- Phase: done (steps 1-6 complete)
+- Next: PR review
+- Decisions: branch merged origin/master after PR #55 merged (no force-push). Added `docs/guide/how-it-works.md` (gate table row) to keep the guide true. Mutation proof: a no-op `execute_validation` fails all 4 tests (pass cases assert `checked_items == 2`).
+- Failed approaches: first `make verify` failed on mypy (test imported `context_router` directly); fix 1: take `RepositoryContextScanner` from the loaded script module.
+- Note: `make check-index` exits 2 on failure (GNU make status for a failed recipe); the script itself exits 1.
 
 ## Run journal
 - 2026-12-05T06:46:28Z · implement-issue · plan · plan written · next: step 1
 - 2026-12-05T06:46:50Z · implement-issue · lock · lock-acquire failed (origin refs/ai-locks 403) · stopped; no code written · next: human decision
+- 2026-12-05T10:05Z · implement-issue · resume · local run; lock-acquire ok (8 locks) · next: step 1
+- 2026-12-05T10:30Z · implement-issue · execute · steps 1-6 done; 1 fix attempt (mypy import) · next: verify, PR
+- 2026-12-05T10:55Z · implement-issue · finish · make verify exit 0; mutation proof 4/4 fail · next: PR, lock-release

@@ -5,17 +5,11 @@ import importlib.util
 import io
 import json
 import os
-import sys
 import tempfile
 import unittest
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 SCRIPT = os.path.join(REPO_ROOT, ".ai", "scripts", "check-index.py")
-ROUTER_DIR = os.path.join(REPO_ROOT, "packages", "context-router")
-if ROUTER_DIR not in sys.path:
-    sys.path.insert(0, ROUTER_DIR)
-
-from context_router import RepositoryContextScanner  # noqa: E402
 
 
 def _load_module():
@@ -27,6 +21,8 @@ def _load_module():
 
 
 check_index = _load_module()
+# The script puts packages/context-router on sys.path; reuse its import to build fixtures.
+RepositoryContextScanner = check_index.RepositoryContextScanner
 
 AGENTS_MD = "# Demo rules\n\nDemo domain summary.\n\n## 1. Topology\n\ntext\n"
 
