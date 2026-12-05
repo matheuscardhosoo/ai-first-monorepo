@@ -487,16 +487,20 @@ def _read_json(path: str) -> Optional[Dict[str, Any]]:
     return data if isinstance(data, dict) else None
 
 
-def _same_ignoring_timestamp(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> bool:
-    """True when two INDEX.json objects differ at most in their volatile keys."""
-    if old is None:
-        return False
-    keys = (set(old) | set(new)) - set(VOLATILE_INDEX_KEYS)
-    return all(old.get(k) == new.get(k) and (k in old) == (k in new) for k in keys)
+def _without_volatile(data: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: value for key, value in data.items() if key not in VOLATILE_INDEX_KEYS}
 
 
 class RepositoryContextScanner:
     """Scans monorepo for AGENTS.md files, constructs topological map and chunks."""
+
+    @staticmethod
+    def index_unchanged(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> bool:
+        """True when two INDEX.json objects differ at most in `generated_at`.
+
+        The one rule for "the index is the same": `write_artifacts` and `make check-index` both use it.
+        """
+        return isinstance(old, dict) and _without_volatile(old) == _without_volatile(new)
 
     def __init__(self, repo_root: str):
         self.repo_root = os.path.abspath(repo_root)
@@ -623,22 +627,23 @@ class RepositoryContextScanner:
 
         A file is written only when its content changes. A new `generated_at` alone
         is not a change, so a rebuild with the same AGENTS.md files leaves the tree clean.
+        Returns the paths written, keyed `index_json` and `map_md`; empty when nothing changed.
         """
         index_data = self.build_topological_map(scanned_files)
         map_md = self.render_markdown_map(index_data)
 
         index_json_path = os.path.join(self.repo_root, "INDEX.json")
         map_md_path = os.path.join(self.repo_root, "MAP.md")
+        written: Dict[str, str] = {}
 
-        if not _same_ignoring_timestamp(_read_json(index_json_path), index_data):
+        if not self.index_unchanged(_read_json(index_json_path), index_data):
             with open(index_json_path, "w", encoding="utf-8") as f:
                 json.dump(index_data, f, indent=2)
+            written["index_json"] = index_json_path
 
         if _read_text(map_md_path) != map_md:
             with open(map_md_path, "w", encoding="utf-8") as f:
                 f.write(map_md)
+            written["map_md"] = map_md_path
 
-        return {
-            "index_json": index_json_path,
-            "map_md": map_md_path,
-        }
+        return written

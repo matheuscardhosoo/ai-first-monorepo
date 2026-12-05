@@ -14,7 +14,7 @@ Enforces:
 import json
 import os
 import sys
-from typing import Any, Dict, Optional
+from typing import Optional
 
 current_dir = os.path.dirname(os.path.abspath(__file__))
 repo_root = os.path.dirname(os.path.dirname(current_dir))
@@ -27,12 +27,7 @@ from context_router import RepositoryContextScanner
 
 INDEX_FILE = "INDEX.json"
 MAP_FILE = "MAP.md"
-VOLATILE_KEYS = ("generated_at",)
 FIX = "Run make index-context, then stage INDEX.json and MAP.md with your AGENTS.md change."
-
-
-def _without_volatile(data: Dict[str, Any]) -> Dict[str, Any]:
-    return {key: value for key, value in data.items() if key not in VOLATILE_KEYS}
 
 
 class IndexValidator(BaseAgenticValidator):
@@ -67,9 +62,7 @@ class IndexValidator(BaseAgenticValidator):
                 actual_index = json.loads(index_text)
             except json.JSONDecodeError:
                 actual_index = None
-            if not isinstance(actual_index, dict) or _without_volatile(actual_index) != _without_volatile(
-                expected_index
-            ):
+            if not RepositoryContextScanner.index_unchanged(actual_index, expected_index):
                 self._stale(INDEX_FILE)
 
         map_text = self._read(MAP_FILE)

@@ -129,11 +129,38 @@ class TestIndexer(unittest.TestCase):
             self._age_artifacts(fixture.name)
             before = self._artifact_state(fixture.name)
 
-            scanner.write_artifacts(scanner.scan())
+            written = scanner.write_artifacts(scanner.scan())
 
             self.assertEqual(self._artifact_state(fixture.name), before)
+            self.assertEqual(written, {})
         finally:
             fixture.cleanup()
+
+    def test_write_artifacts_rebuilds_corrupt_index(self):
+        fixture = create_fixture_repo()
+        try:
+            scanner = RepositoryContextScanner(fixture.name)
+            scanner.write_artifacts(scanner.scan())
+            index_path = os.path.join(fixture.name, "INDEX.json")
+            with open(index_path, "w", encoding="utf-8") as f:
+                f.write("<<<<<<< HEAD\nnot json\n")
+
+            written = scanner.write_artifacts(scanner.scan())
+
+            with open(index_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+            self.assertIn("packages/auth", data["domains"])
+            self.assertEqual(sorted(written), ["index_json"])
+        finally:
+            fixture.cleanup()
+
+    def test_index_unchanged_ignores_only_generated_at(self):
+        old = {"version": "1", "generated_at": "2000-01-01T00:00:00Z", "domains": {}}
+        same = {"version": "1", "generated_at": "2026-12-05T00:00:00Z", "domains": {}}
+        self.assertTrue(RepositoryContextScanner.index_unchanged(old, same))
+        self.assertFalse(RepositoryContextScanner.index_unchanged(old, {"version": "1", "domains": {}, "extra": None}))
+        self.assertFalse(RepositoryContextScanner.index_unchanged({"version": "1"}, {"version": "1", "domains": None}))
+        self.assertFalse(RepositoryContextScanner.index_unchanged(None, same))
 
     def test_write_artifacts_rewrites_on_content_change(self):
         fixture = create_fixture_repo()
@@ -144,7 +171,9 @@ class TestIndexer(unittest.TestCase):
             before = self._artifact_state(fixture.name)
 
             self._write(fixture.name, "packages/billing/AGENTS.md", "# Billing Package\n\nBilling rules.\n")
-            scanner.write_artifacts(scanner.scan())
+            written = scanner.write_artifacts(scanner.scan())
+
+            self.assertEqual(sorted(written), ["index_json", "map_md"])
 
             after = self._artifact_state(fixture.name)
             for name in ("INDEX.json", "MAP.md"):
