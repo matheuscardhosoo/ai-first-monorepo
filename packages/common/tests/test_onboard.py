@@ -266,9 +266,21 @@ class OnboardCopyTest(unittest.TestCase):
         with open(os.path.join(self.repo, ".ai", "template-sync", "files.json"), encoding="utf-8") as f:
             return json.load(f)["groups"]["history"]
 
+    def onboard_in_process(self, fail: str = "") -> "tuple[int, List[List[str]], str, str]":
+        """Run onboarding in this process with the finish steps recorded, not run."""
+        calls: List[List[str]] = []
+
+        def run_cmd(cmd: List[str]) -> int:
+            calls.append(cmd)
+            return 2 if " ".join(cmd) == fail else 0
+
+        out, err = io.StringIO(), io.StringIO()
+        code = onboard.run(self.repo, dict(ANSWERS), interactive=False, out=out, err=err, run_cmd=run_cmd)
+        return code, calls, out.getvalue(), err.getvalue()
+
     def test_apply_removes_examples_and_history(self) -> None:  # @B-004-4
-        result = self.run_onboard(ANSWERS)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        code, _, out, err = self.onboard_in_process()
+        self.assertEqual(code, 0, out + err)
         for gone in ("apps/web", "apps/api-gateway", "packages/auth", "packages/database"):
             self.assertFalse(self.exists(gone), gone)
         for kept in ("packages/common", "packages/context-router", "packages/agent-evals"):
@@ -307,8 +319,26 @@ class OnboardCopyTest(unittest.TestCase):
         self.assertIn("name is required", result.stderr)
         self.assert_unchanged()
 
+    def test_finish_steps_run_in_order_then_host_steps_print(self) -> None:  # @B-004-8
+        code, calls, out, err = self.onboard_in_process()
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(calls, [["make", "index-context"], ["make", "eval-accept"], ["make", "verify"]])
+        for step in ("ready", "branch protection", "merge style"):
+            self.assertIn(step, out)
+        with open(os.path.join(self.repo, "packages", "agent-evals", "datasets-product.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), [])
+        with open(os.path.join(self.repo, "CHANGELOG.md"), encoding="utf-8") as f:
+            self.assertIn(f"Started from template {PROJECT['identity']['repository']} {PROJECT['version']}.", f.read())
+
+    def test_failed_finish_step_stops_and_names_it(self) -> None:
+        code, calls, out, err = self.onboard_in_process(fail="make eval-accept")
+        self.assertEqual(code, 1)
+        self.assertEqual(calls, [["make", "index-context"], ["make", "eval-accept"]])
+        self.assertIn("make eval-accept failed", err)
+        self.assertNotIn("branch protection", out)
+
     def test_second_run_keeps_owner_work(self) -> None:  # @B-004-9
-        self.assertEqual(self.run_onboard(ANSWERS).returncode, 0)
+        self.assertEqual(self.onboard_in_process()[0], 0)
         for rel in ("packages/billing/AGENTS.md", "docs/epics/EPIC-001.md"):
             os.makedirs(os.path.dirname(os.path.join(self.repo, rel)), exist_ok=True)
             with open(os.path.join(self.repo, rel), "w", encoding="utf-8") as f:
@@ -343,7 +373,9 @@ class OnboardCopyTest(unittest.TestCase):
 
         out, err = io.StringIO(), io.StringIO()
         env = dict(ANSWERS)
-        code = onboard.run(self.repo, env, interactive=False, out=out, err=err, remove=failing_remove)
+        code = onboard.run(
+            self.repo, env, interactive=False, out=out, err=err, remove=failing_remove, run_cmd=lambda cmd: 0
+        )
         self.assertEqual(code, 1)
         self.assertIn("disk full", err.getvalue())
         self.assertIn("git restore . && git clean -fd", err.getvalue())
