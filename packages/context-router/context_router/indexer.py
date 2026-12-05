@@ -25,6 +25,25 @@ IGNORE_DIRS = {
     ".ai/cache",
 }
 
+# Nested checkouts of Claude Code; skipped even without a .git entry.
+WORKTREE_DIRS = (".claude/worktrees",)
+
+
+def is_skipped_dir(repo_root: str, parent: str, name: str) -> bool:
+    """True when an AGENTS.md walk must not enter parent/name.
+
+    Skip it when its name is in IGNORE_DIRS, when it is inside .claude/worktrees/,
+    or when it holds a .git file or folder (a nested checkout below the repo root).
+    """
+    if name in IGNORE_DIRS or any(parent.endswith(os.sep + ign) for ign in IGNORE_DIRS):
+        return True
+    path = os.path.join(parent, name)
+    rel_path = os.path.relpath(path, repo_root).replace(os.sep, "/")
+    if any(rel_path == wt or rel_path.startswith(wt + "/") for wt in WORKTREE_DIRS):
+        return True
+    return os.path.lexists(os.path.join(path, ".git"))
+
+
 BACKTICK_REGEX = re.compile(r"`([^`]+)`")
 BOLD_REGEX = re.compile(r"\*\*([^*]+)\*\*")
 FUNC_REGEX = re.compile(r"([a-zA-Z_][a-zA-Z0-9_]*)\s*\(")
@@ -454,12 +473,7 @@ class RepositoryContextScanner:
         """Find and parse all AGENTS.md files in the repository."""
         results = []
         for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d not in IGNORE_DIRS
-                and not any(root.endswith(os.sep + ign) for ign in IGNORE_DIRS)
-            ]
+            dirs[:] = [d for d in dirs if not is_skipped_dir(self.repo_root, root, d)]
 
             if "AGENTS.md" in files:
                 file_path = os.path.join(root, "AGENTS.md")

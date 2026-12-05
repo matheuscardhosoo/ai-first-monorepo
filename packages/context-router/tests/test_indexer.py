@@ -71,6 +71,36 @@ class TestIndexer(unittest.TestCase):
         finally:
             fixture.cleanup()
 
+    def _write(self, root: str, rel_path: str, text: str) -> None:
+        path = os.path.join(root, rel_path)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def test_scanner_skips_nested_checkout(self):
+        fixture = create_fixture_repo()
+        try:
+            self._write(fixture.name, "nested/wt/.git", "gitdir: /elsewhere\n")
+            self._write(fixture.name, "nested/wt/AGENTS.md", "# Nested root\n")
+            self._write(fixture.name, "nested/wt/packages/auth/AGENTS.md", "# Nested auth\n")
+
+            domains = [item["domain"] for item in RepositoryContextScanner(fixture.name).scan()]
+            self.assertIn("packages/auth", domains)
+            self.assertEqual([d for d in domains if d.startswith("nested/wt")], [])
+        finally:
+            fixture.cleanup()
+
+    def test_scanner_skips_claude_worktrees(self):
+        fixture = create_fixture_repo()
+        try:
+            self._write(fixture.name, ".claude/worktrees/wt/AGENTS.md", "# Worktree root\n")
+
+            domains = [item["domain"] for item in RepositoryContextScanner(fixture.name).scan()]
+            self.assertIn("packages/auth", domains)
+            self.assertEqual([d for d in domains if d.startswith(".claude/worktrees")], [])
+        finally:
+            fixture.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()

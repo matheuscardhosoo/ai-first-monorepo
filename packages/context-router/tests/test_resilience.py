@@ -112,6 +112,32 @@ Architecture for dynamic token rotation.
         watcher_res = watcher.check_once()
         self.assertEqual(watcher_res["status"], "up_to_date")
 
+    def _add_nested_checkouts(self) -> None:
+        """Add a nested checkout (with .git) and a .claude/worktrees/ copy (without .git)."""
+        for rel_path, text in (
+            ("nested/wt/.git", "gitdir: /elsewhere\n"),
+            ("nested/wt/AGENTS.md", "# Nested root\n"),
+            (".claude/worktrees/wt/AGENTS.md", "# Worktree root\n"),
+        ):
+            path = os.path.join(self.repo_root, rel_path)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+
+    def test_sync_index_skips_nested_checkouts(self):
+        self._add_nested_checkouts()
+        res = self.engine.sync_index()
+        self.assertEqual(res["status"], "up_to_date", res)
+
+    def test_watcher_skips_nested_checkouts(self):
+        self._add_nested_checkouts()
+        watcher = ContextFileWatcher(repo_root=self.repo_root, poll_interval=0.1)
+        found = [
+            os.path.relpath(p, self.repo_root).replace(os.sep, "/") for p in watcher._discover_agents_files()
+        ]
+        self.assertIn("packages/auth/AGENTS.md", found)
+        self.assertEqual([p for p in found if p.startswith(("nested/", ".claude/"))], [])
+
 
 if __name__ == "__main__":
     unittest.main()
