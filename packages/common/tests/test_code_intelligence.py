@@ -137,11 +137,21 @@ class CodeGraphTargetsTest(unittest.TestCase):
 
     def test_cycles_exit_code(self):
         self.install_stub()
+        os.makedirs(os.path.join(self.repo, ".codegraph"))
         ok = self.make("cycles", with_stub=True)
         self.assertEqual(ok.returncode, 0, ok.stderr)
         bad = self.make("cycles", with_stub=True, CODEGRAPH_EXIT="1")
         self.assertNotEqual(bad.returncode, 0)
         self.assertEqual(self.calls(), ["cycles", "cycles"])
+
+
+    def test_cycles_skips_without_an_index(self):
+        """PR 55 review F7: codegraph installed but no .codegraph/ index must not turn verify red."""
+        self.install_stub()
+        result = self.make("cycles", with_stub=True, CODEGRAPH_EXIT="1")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("SKIP", result.stdout + result.stderr)
+        self.assertEqual(self.calls(), [])
 
 
 class CodeGraphWiringTest(unittest.TestCase):

@@ -31,6 +31,7 @@ def _load(name, filename):
 
 agent_start = _load("agent_start", "agent-start.py")
 agent_finish = _load("agent_finish", "agent-finish.py")
+lock_adopt = _load("lock_adopt", "lock-adopt.py")
 lock_registry = sys.modules["lock_registry"]
 
 ISSUE_BODY = """## Goal
@@ -173,6 +174,30 @@ class StartTest(RepoTestCase):
         self.assertEqual(self.registry_plans(), [])
 
 
+    def test_start_writes_plan_id_for_the_edit_hook(self):
+        """PR 55 review F1: the edit hook reads .ai/cache/plan-id when AI_PLAN_ID is unset."""
+        path = self.start().run()
+        with open(os.path.join(path, ".ai", "cache", "plan-id"), encoding="utf-8") as f:
+            self.assertEqual(f.read().strip(), "PLAN-AIF-99-01")
+        self.assertEqual(_git(path, "status", "--porcelain"), "")
+
+    def test_existing_plan_on_master_gets_next_number(self):
+        """PR 55 review F3: a second run for the same issue must not overwrite PLAN-<id>-01."""
+        seed = os.path.join(self.tmp, "seed")
+        with open(os.path.join(seed, "docs", "plans", "PLAN-AIF-99-01.md"), "w") as f:
+            f.write('---\nplan_id: "PLAN-AIF-99-01"\nstatus: "failed"\n---\nnotes\n')
+        _git(seed, "add", "-A")
+        _git(seed, "commit", "-q", "-m", "AIF-99: First attempt failed")
+        _git(seed, "push", "-q", "origin", "master")
+        path = self.start().run()
+        self.assertEqual(path, os.path.join(self.wt_root, "PLAN-AIF-99-02"))
+        with open(os.path.join(path, "docs", "plans", "PLAN-AIF-99-01.md")) as f:
+            self.assertIn("notes", f.read())
+        with open(os.path.join(path, "docs", "plans", "PLAN-AIF-99-02.md")) as f:
+            self.assertIn('plan_id: "PLAN-AIF-99-02"', f.read())
+        self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-02"])
+
+
 class StartRollbackTest(RepoTestCase):
     def test_failure_after_each_step_leaves_nothing(self):
         self.assertEqual(len(agent_start.STEPS), 5)
@@ -270,6 +295,36 @@ class FinishTest(RepoTestCase):
         _git(self.wt, "push", "-q", "origin", "HEAD:aif-99-add-the-thing-to")
         self.assertEqual(self.finish(), 0)
         self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-01"])
+
+    def squash_merge_to_master(self):
+        """GitHub squash merge: master gets the branch's tree, the plan still in_progress."""
+        seed = os.path.join(self.tmp, "seed")
+        _git(seed, "pull", "-q", "origin", "master")
+        shutil.copy(os.path.join(self.wt, "docs", "plans", "PLAN-AIF-99-01.md"),
+                    os.path.join(seed, "docs", "plans", "PLAN-AIF-99-01.md"))
+        _git(seed, "add", "-A")
+        _git(seed, "commit", "-q", "-m", "AIF-99: Add the thing (#1)")
+        _git(seed, "push", "-q", "origin", "master")
+
+    def test_finish_after_squash_merge_is_not_relocked(self):
+        """PR 55 review F5: master keeps the plan in_progress after a squash merge."""
+        self.squash_merge_to_master()
+        out = io.StringIO()
+        code = agent_finish.finish(self.main, "PLAN-AIF-99-01", out=out, pr_merged=lambda branch: True)
+        self.assertEqual(code, 0)
+        self.assertEqual(self.registry_plans(), [])
+        self.assertIn("master", out.getvalue())
+        self.assertIn("in_progress", out.getvalue())
+        report = lock_adopt.adopt(self.main)
+        self.assertEqual(report.adopted, {})
+        self.assertEqual(self.registry_plans(), [])
+
+    def test_adopt_ignores_master_copy_after_branch_is_deleted(self):
+        """PR 55 review F5: with the merged branch deleted, only master's stale copy is left."""
+        self.squash_merge_to_master()
+        agent_finish.finish(self.main, "PLAN-AIF-99-01", out=io.StringIO(), pr_merged=lambda branch: True)
+        _git(self.main, "push", "-q", "origin", ":aif-99-add-the-thing-to")
+        self.assertEqual(lock_adopt.adopt(self.main).adopted, {})
 
     def test_unknown_plan_is_usage_error(self):
         err = io.StringIO()

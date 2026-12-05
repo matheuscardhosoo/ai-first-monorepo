@@ -204,6 +204,17 @@ class RegistryCheckTest(unittest.TestCase):
         self.assertEqual(len(payload["metadata"]["warnings"]), 1)
         self.assertEqual(len(err.splitlines()), 1)
 
+    def test_expired_registry_locks_do_not_fail(self):
+        """PR 55 review F4: lock-acquire steals locks past lease + grace, so check-locks must not fail on them."""
+        self.registry.acquire(self.other, "PLAN-OLD-01", ["packages/auth/", "packages/x/a.py"],
+                              branch="old", now="2020-01-01T00:00:00Z")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/auth/src/x.py")
+                                             + _dict_item("packages/x/a.py")))
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["violations"], [])
+        self.assertIn("expired", err)
+
     def push_raw_lock(self, ref, message):
         tree = subprocess.run(
             ["git", "hash-object", "-t", "tree", "-w", "--stdin"], cwd=self.other, input="",
@@ -377,7 +388,7 @@ class DiffCheckTest(unittest.TestCase):
 
     def run_diff(self, base="origin/master", env=None):
         out, err = io.StringIO(), io.StringIO()
-        patched = {"AI_PLAN_ID": ""}
+        patched = {"AI_PLAN_ID": "", "CI": "", "GITHUB_ACTIONS": ""}
         patched.update(env or {})
         with mock.patch.dict(os.environ, patched, clear=False):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -424,6 +435,17 @@ class DiffCheckTest(unittest.TestCase):
         code, payload, _ = self.run_diff(base="origin/nope")
         self.assertEqual(code, 1)
         self.assertIn("origin/nope", payload["violations"][0]["message"])
+
+    def test_unreachable_registry_fails_closed_in_ci(self):
+        """PR 55 review F6: in CI the hard gate must not pass when it could not read the registry."""
+        self.commit("packages/x/a.py", "changed\n")
+        _git(self.root, "remote", "set-url", "origin", os.path.join(self._tmp.name, "missing.git"))
+        code, payload, _ = self.run_diff(base="HEAD~1", env={"GITHUB_ACTIONS": "true"})
+        self.assertEqual(code, 1, payload)
+        self.assertIn("registry", payload["violations"][0]["message"])
+        code, payload, err = self.run_diff(base="HEAD~1")
+        self.assertEqual(code, 0, payload)
+        self.assertIn("not checked", err)
 
     def test_no_origin_warns_and_passes(self):
         self.commit("packages/x/a.py", "changed\n")

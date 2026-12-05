@@ -677,6 +677,20 @@ class OverlapTest(OriginTestCase):
         result = self.acquire(self.b, "PLAN-B-01", ["packages/x/src/y.py"])
         self.assertEqual(len(result.warnings), 1)
 
+    def test_python_package_init_is_a_contract(self):
+        """PR 55 review F2: context_router/__init__.py and agent_evals/__init__.py are contracts."""
+        is_contract = lock_registry.is_contract
+        self.assertTrue(is_contract("packages/context-router/context_router/__init__.py"))
+        self.assertTrue(is_contract("packages/agent-evals/agent_evals/__init__.py"))
+        self.assertTrue(is_contract("packages/x/src/x/__init__.py"))
+        self.assertTrue(is_contract("packages/x/__init__.py"))
+        self.assertFalse(is_contract("packages/x/src/__init__.py"))
+        self.assertFalse(is_contract("packages/x/tests/__init__.py"))
+        self.assertFalse(is_contract("packages/context-router/context_router/engine/__init__.py"))
+        self.acquire(self.a, "PLAN-A-01", ["packages/context-router/context_router/__init__.py"])
+        with self.assertRaises(lock_registry.LockConflict):
+            self.acquire(self.b, "PLAN-B-01", ["packages/context-router/context_router/engine.py"])
+
     def test_expired_overlap_does_not_block(self):
         self.acquire(self.a, "PLAN-A-01", ["packages/auth/"])
         later = "2026-12-04T15:00:00Z"  # lease ended 14:00, grace 10 min
@@ -738,6 +752,17 @@ class ConflictsForTest(OriginTestCase):
         self.assertEqual(self.conflicts(["packages/x/a.py"], "PLAN-B", now=later), [])
         sooner = datetime(2026, 12, 4, 14, 9, tzinfo=timezone.utc)
         self.assertEqual(len(self.conflicts(["packages/x/a.py"], "PLAN-B", now=sooner)), 1)
+
+    def test_lease_uses_the_registry_clock(self):
+        """PR 55 review F8: every lease check uses the clock lock-acquire uses (registry_now)."""
+        lock_registry.acquire(self.a, "PLAN-A", ["packages/x/a.py"])
+        local = lock_registry.utcnow()
+        server = lock_registry.RegistryClock(now=local + timedelta(hours=5), source="server",
+                                             skew=timedelta(hours=5))
+        with mock.patch.object(lock_registry, "registry_now", return_value=server) as probe:
+            self.assertEqual(self.conflicts(["packages/x/a.py"], "PLAN-B"), [])
+            self.assertEqual(lock_registry.lease_now(self.b, ttl=0), server.now)
+        self.assertTrue(probe.called)
 
     def test_registry_is_cached_for_60_seconds(self):
         clock = [1000.0]

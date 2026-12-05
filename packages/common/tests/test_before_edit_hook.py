@@ -115,6 +115,22 @@ class BeforeEditHookTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0)
         self.assertIn("not checked", result.stderr)
 
+    def test_edit_in_another_worktree_uses_that_worktree(self):
+        """PR 55 review F1: an agent-start worktree lives outside CLAUDE_PROJECT_DIR."""
+        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+                     ("commit", "-q", "--allow-empty", "-m", "base")):
+            _git(self.root, *args)
+        worktree = os.path.join(self._tmp.name, "root-wt", "PLAN-MINE-01")
+        _git(self.root, "worktree", "add", "-q", "-b", "mine", worktree)
+        os.makedirs(os.path.join(worktree, ".ai", "cache"))
+        with open(os.path.join(worktree, ".ai", "cache", "plan-id"), "w", encoding="utf-8") as f:
+            f.write("PLAN-MINE-01\n")
+        blocked = self.run_hook(_payload(os.path.join(worktree, OTHER_FILE)), plan="")
+        self.assertEqual(blocked.returncode, 2, blocked.stderr)
+        self.assertIn("PLAN-OTHER-01", blocked.stderr)
+        allowed = self.run_hook(_payload(os.path.join(worktree, MINE_FILE)), plan="")
+        self.assertEqual((allowed.returncode, allowed.stderr), (0, ""))
+
     def test_bad_input_never_blocks(self):
         for stdin in ("", "not json", json.dumps({"tool_input": {}})):
             self.assertEqual(self.run_hook(stdin).returncode, 0, stdin)
