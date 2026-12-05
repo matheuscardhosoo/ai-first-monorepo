@@ -1,0 +1,268 @@
+"""Pure core of template onboarding and template updates (SPEC-004, ADR 0005).
+
+No I/O: callers read files, run git or gh, and pass plain data in. Python 3.9+, stdlib only.
+
+This slice (AIF-37) holds:
+- the file map: parse and validate, resolve a path (longest entry wins), report unmapped paths and ties;
+- the project identity: parse and validate;
+- release readiness: may a release be drafted from the origin/master HEAD commit?
+"""
+
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Literal, Mapping, Optional, Sequence, Tuple, TypedDict
+
+Group = Literal["shared", "starter", "example", "history"]
+GROUPS: Tuple[str, ...] = ("shared", "starter", "example", "history")
+
+NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,99}$")
+OWNER_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]{0,38}$")
+REPO_NAME_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
+PREFIX_RE = re.compile(r"^[A-Z][A-Z0-9]{1,9}$")
+VERSION_RE = re.compile(r"^v\d+\.\d+\.\d+$")
+DESCRIPTION_MAX = 200
+
+
+class FileMapError(ValueError):
+    """The file map or project identity breaks the SPEC-004 2.3 contract. The message lists every problem."""
+
+
+class FileMap(TypedDict):
+    schema: int
+    groups: Dict[str, List[str]]
+    reset_on_onboard: List[str]
+
+
+class Identity(TypedDict):
+    name: str
+    repository: str
+    description: str
+    issue_prefix: str
+
+
+class TemplateOrigin(TypedDict):
+    repository: str
+    version: str
+
+
+class Project(TypedDict):
+    schema: int
+    identity: Identity
+    version: str
+    template: Optional[TemplateOrigin]
+
+
+# --------------------------------------------------------------------------- file map
+
+
+def _entry_problem(entry: object) -> Optional[str]:
+    if not isinstance(entry, str) or not entry:
+        return "must be a non-empty string"
+    if entry.startswith("/") or entry.startswith("./"):
+        return "must be relative to the repository root, without a leading '/' or './'"
+    parts = entry[:-1].split("/") if entry.endswith("/") else entry.split("/")
+    if any(part in ("", ".", "..") for part in parts):
+        return "must not hold empty, '.' or '..' segments"
+    return None
+
+
+def parse_file_map(data: object) -> FileMap:
+    """Validate a decoded files.json and return it typed. Raise FileMapError listing every problem."""
+    problems: List[str] = []
+    if not isinstance(data, dict):
+        raise FileMapError("files.json: the top level must be an object")
+    if data.get("schema") != 1:
+        problems.append("schema: must be 1")
+    groups = data.get("groups")
+    clean_groups: Dict[str, List[str]] = {}
+    if not isinstance(groups, dict):
+        problems.append("groups: must be an object with the keys " + ", ".join(GROUPS))
+    else:
+        for name in groups:
+            if name not in GROUPS:
+                problems.append(f"groups.{name}: unknown group; use one of " + ", ".join(GROUPS))
+        for name in GROUPS:
+            entries = groups.get(name)
+            if not isinstance(entries, list):
+                problems.append(f"groups.{name}: missing, or not a list")
+                continue
+            for entry in entries:
+                problem = _entry_problem(entry)
+                if problem:
+                    problems.append(f"groups.{name}: entry {entry!r} {problem}")
+            clean_groups[name] = [e for e in entries if isinstance(e, str)]
+    reset = data.get("reset_on_onboard")
+    if not isinstance(reset, list) or not all(isinstance(r, str) for r in reset):
+        problems.append("reset_on_onboard: must be a list of paths")
+        reset = []
+    starter = set(clean_groups.get("starter", []))
+    for path in reset:
+        if path not in starter:
+            problems.append(f"reset_on_onboard: {path!r} must also be an exact entry of groups.starter")
+    if problems:
+        raise FileMapError("; ".join(problems))
+    return FileMap(schema=1, groups=clean_groups, reset_on_onboard=list(reset))
+
+
+@dataclass(frozen=True)
+class Resolution:
+    path: str
+    group: Optional[str]  # None when unmapped or tied
+    entry: Optional[str]  # the winning (longest) entry
+    tied_groups: Tuple[str, ...] = ()
+
+
+def _matches(entry: str, path: str) -> bool:
+    return path.startswith(entry) if entry.endswith("/") else path == entry
+
+
+def resolve_path(path: str, file_map: FileMap) -> Resolution:
+    """Return the group of 1 path. The longest matching entry wins; equal entries in 2 groups tie."""
+    best_len = -1
+    best_entry: Optional[str] = None
+    best_groups: List[str] = []
+    for group in GROUPS:
+        for entry in file_map["groups"].get(group, []):
+            if not _matches(entry, path):
+                continue
+            if len(entry) > best_len:
+                best_len, best_entry, best_groups = len(entry), entry, [group]
+            elif len(entry) == best_len and group not in best_groups:
+                best_groups.append(group)
+    if best_entry is None:
+        return Resolution(path=path, group=None, entry=None)
+    if len(best_groups) > 1:
+        return Resolution(path=path, group=None, entry=best_entry, tied_groups=tuple(best_groups))
+    return Resolution(path=path, group=best_groups[0], entry=best_entry)
+
+
+@dataclass
+class MapReport:
+    unmapped: List[str] = field(default_factory=list)
+    ties: List[Tuple[str, Tuple[str, ...]]] = field(default_factory=list)
+    counts: Dict[str, int] = field(default_factory=lambda: {g: 0 for g in GROUPS})
+
+    @property
+    def ok(self) -> bool:
+        return not self.unmapped and not self.ties
+
+
+def check_paths(paths: Sequence[str], file_map: FileMap) -> MapReport:
+    """Resolve every path. Report the unmapped ones and the ties, and count paths per group."""
+    report = MapReport()
+    for path in sorted(set(paths)):
+        res = resolve_path(path, file_map)
+        if res.tied_groups:
+            report.ties.append((path, res.tied_groups))
+        elif res.group is None:
+            report.unmapped.append(path)
+        else:
+            report.counts[res.group] += 1
+    return report
+
+
+# --------------------------------------------------------------------------- project identity
+
+
+def _repository_problem(value: object) -> Optional[str]:
+    if not isinstance(value, str) or value.count("/") != 1:
+        return "must be '<owner>/<name>'"
+    owner, name = value.split("/")
+    if not OWNER_RE.match(owner) or not REPO_NAME_RE.match(name):
+        return "must be '<owner>/<name>' with a valid owner and repository name"
+    return None
+
+
+def parse_project(data: object) -> Project:
+    """Validate a decoded project.json and return it typed. Raise FileMapError listing every problem."""
+    if not isinstance(data, dict):
+        raise FileMapError("project.json: the top level must be an object")
+    problems: List[str] = []
+    if data.get("schema") != 1:
+        problems.append("schema: must be 1")
+    identity = data.get("identity")
+    if not isinstance(identity, dict):
+        problems.append("identity: must be an object")
+        identity = {}
+    name = identity.get("name")
+    if not isinstance(name, str) or not NAME_RE.match(name):
+        problems.append("identity.name: must match " + NAME_RE.pattern)
+    problem = _repository_problem(identity.get("repository"))
+    if problem:
+        problems.append("identity.repository: " + problem)
+    description = identity.get("description")
+    if (
+        not isinstance(description, str)
+        or not description.strip()
+        or len(description) > DESCRIPTION_MAX
+        or "`" in description
+        or "\n" in description
+    ):
+        problems.append(f"identity.description: 1 line, 1-{DESCRIPTION_MAX} chars, no backtick")
+    prefix = identity.get("issue_prefix")
+    if not isinstance(prefix, str) or not PREFIX_RE.match(prefix):
+        problems.append("identity.issue_prefix: must match " + PREFIX_RE.pattern)
+    version = data.get("version")
+    if not isinstance(version, str) or not VERSION_RE.match(version):
+        problems.append("version: must be 'v<major>.<minor>.<patch>'")
+    template = data.get("template")
+    if template is not None:
+        if not isinstance(template, dict):
+            problems.append("template: must be null or an object")
+        else:
+            problem = _repository_problem(template.get("repository"))
+            if problem:
+                problems.append("template.repository: " + problem)
+            tversion = template.get("version")
+            if not isinstance(tversion, str) or not VERSION_RE.match(tversion):
+                problems.append("template.version: must be 'v<major>.<minor>.<patch>'")
+    if problems:
+        raise FileMapError("; ".join(problems))
+    origin: Optional[TemplateOrigin] = None
+    if isinstance(template, dict):
+        origin = TemplateOrigin(repository=template["repository"], version=template["version"])
+    return Project(
+        schema=1,
+        identity=Identity(
+            name=identity["name"],
+            repository=identity["repository"],
+            description=identity["description"],
+            issue_prefix=identity["issue_prefix"],
+        ),
+        version=data["version"],
+        template=origin,
+    )
+
+
+# --------------------------------------------------------------------------- release readiness
+
+
+@dataclass
+class ReleaseDecision:
+    ok: bool
+    reasons: List[str]
+
+
+def release_readiness(
+    head_sha: str, runs: Sequence[Mapping[str, object]], check_template_passed: bool
+) -> ReleaseDecision:
+    """May a release be drafted? Only when every workflow run of the HEAD commit is completed with
+    conclusion success, at least 1 such run exists, and check-template passed. Runs of other commits
+    are ignored, so an old green run never counts."""
+    reasons: List[str] = []
+    if not head_sha:
+        reasons.append("the origin/master HEAD commit is unknown")
+    head_runs = [r for r in runs if head_sha and r.get("headSha") == head_sha]
+    if head_sha and not head_runs:
+        reasons.append(f"no workflow run found for the origin/master HEAD commit {head_sha[:12]}")
+    for run in head_runs:
+        name = str(run.get("name") or "<unnamed>")
+        status = str(run.get("status") or "")
+        conclusion = str(run.get("conclusion") or "")
+        if status != "completed":
+            reasons.append(f"workflow run '{name}' is {status or 'not completed'}")
+        elif conclusion != "success":
+            reasons.append(f"workflow run '{name}' ended with conclusion {conclusion or 'none'}")
+    if not check_template_passed:
+        reasons.append("make check-template failed")
+    return ReleaseDecision(ok=not reasons, reasons=reasons)

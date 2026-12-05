@@ -5,6 +5,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- AIF-37: Template file map `.ai/template-sync/files.json`, project identity, `make check-template` (in `verify`), `make release-check`, and repository facts moved to `docs/ops/repository.md` (#65).
 - EPIC-004: SPEC-004 (template onboarding and updates), ADR 0005 and 0006, and slice issues AIF-37 to AIF-42 (#65–#70).
 - AIF-01: Agent-task issue form and the `implement-issue` skill (#16).
 - AIF-03: `AGENTS.md` is the single source of agent instructions (#24).

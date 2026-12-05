@@ -87,6 +87,14 @@ check-index: ## Check that INDEX.json and MAP.md match the AGENTS.md files
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
 
+.PHONY: check-template
+check-template: ## Check every tracked file is in exactly 1 group of .ai/template-sync/files.json (prints SKIP in a product repository)
+	@python3 .ai/scripts/check-template.py
+
+.PHONY: release-check
+release-check: ## Fail unless every workflow run of the origin/master HEAD is green and check-template passes (needs gh; not part of verify)
+	@python3 .ai/scripts/release-check.py
+
 .PHONY: check-pr-body
 check-pr-body: ## Check a PR body against .ai/templates/06-pull-request.md (usage: make check-pr-body BODY=<file>)
 	@if [ -z "$(BODY)" ]; then echo "Error: BODY variable not set. E.g. make check-pr-body BODY=/tmp/body.md"; exit 2; fi
@@ -148,7 +156,7 @@ build: ## Build all apps and packages
 	@.ai/scripts/run-domains.sh build
 
 .PHONY: verify
-verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-index check-docs check-knowledge check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
+verify: agent-heartbeat-auto check-locks check-locks-diff check-boundaries cycles check-agent-docs check-context-budget check-index check-docs check-knowledge check-template check-mcp-configs check-pr-template-sync lint type-check test eval-gate ## Run every gate; exits non-zero on any failure
 	@echo "verify: all gates passed."
 
 .PHONY: clean
@@ -253,3 +261,6 @@ cycles: ## Fail on circular imports found by the code graph (skips without codeg
 	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); \
 	elif [ ! -d .codegraph ]; then echo "SKIP: no .codegraph/ index — run make code-index (see docs/code-intelligence.md)"; \
 	else codegraph cycles; fi
+
+# Product-only targets live in Makefile.local (starter file, absent in the template; SPEC-004 2.2).
+-include Makefile.local

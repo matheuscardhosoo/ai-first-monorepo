@@ -37,6 +37,7 @@ Run every command from the repository root. `make help` prints the same list.
 | `make check-index` | `INDEX.json` and `MAP.md` match the `AGENTS.md` files. If not, run `make index-context` and commit both files. |
 | `make check-docs` | This guide only names real commands and files, and names every command, skill and agent. |
 | `make check-knowledge` | Every lesson in `docs/knowledge/lessons-learned.md` has a date and names the check that enforces it. |
+| `make check-template` | Every tracked file is in exactly 1 group (`shared`, `starter`, `example`, `history`) of `.ai/template-sync/files.json`. Prints `SKIP` in a product repository (`template` set in `.ai/template-sync/project.json`). |
 | `make check-pr-template-sync` | `.github/pull_request_template.md` is an exact copy of `.ai/templates/06-pull-request.md`. |
 | `make cycles` | No import cycles in code, using CodeGraph. Skips when CodeGraph is not installed. |
 | `make check-mcp-configs` | Each editor's MCP config matches `.ai/mcp/servers.json`. |
@@ -93,6 +94,7 @@ Run every command from the repository root. `make help` prints the same list.
 | `make review-loop-next STATE=<file>` | Prints the next step of the review loop: fix, back to the implementer, ready or stop. |
 | `make review-calibration` | Writes a report of false-positive and missed review findings from reactions on merged PRs. |
 | `make nightly-queue` | Prints which `ready` issues the nightly run picks, in order, and why the rest wait. |
+| `make release-check` | Before a release: fails unless every workflow run of the `origin/master` HEAD commit is green and `make check-template` passes. Needs `gh`; not part of `make verify`. |
 
 ### Setup (once per clone)
 
