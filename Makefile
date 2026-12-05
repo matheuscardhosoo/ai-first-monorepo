@@ -93,7 +93,7 @@ onboard: ## Turn a new copy of the template into your repository (usage: make on
 	@python3 .ai/scripts/onboard.py
 
 .PHONY: template-update
-template-update: ## Plan the update to the latest template release (usage: make template-update DRY_RUN=1 [TEMPLATE_URL=<url or path>]; only the dry run exists)
+template-update: ## Propose the latest template release as 1 pull request on template/update (usage: make template-update [DRY_RUN=1] [TEMPLATE_URL=<url or path>])
 	@# make exports command-line variables, so the script reads DRY_RUN and TEMPLATE_URL from its environment.
 	@python3 .ai/scripts/template-update.py
 

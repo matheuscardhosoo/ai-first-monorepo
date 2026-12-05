@@ -83,7 +83,7 @@ It merges each shared file three ways (your copy, the template at your recorded 
 
 Then merge the pull request yourself. A new release refreshes the same pull request. If you pushed your own fix to the branch, merge or close the pull request first.
 
-**A repository created before `make onboard` existed** has no recorded release. Record it once by hand: in `.ai/template-sync/project.json`, set `"template": {"repository": "<template owner>/<template name>", "version": "<the release your copy started from>"}`. Commit it, then run `make template-update DRY_RUN=1`.
+**A repository created before `make onboard` existed** has no recorded release. Record it once by hand: in `.ai/template-sync/project.json`, set `"template": {"repository": "<template owner>/<template name>", "version": "<the release your copy started from>"}`. If the file does not exist, copy it from that template release first and write your own `identity`. Commit it, then run `make template-update DRY_RUN=1`.
 
 ## Tips for the first weeks
 
