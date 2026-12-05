@@ -5,9 +5,9 @@ description: Runs the unattended nightly batch — reads the settings in docs/op
 
 # Nightly run (queue → implement → review loop → morning report)
 
-Read `AGENTS.md`, `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. In `mode=cloud`, use only the REST commands in GITHUB.md → "Cloud sandbox (REST only)". Spec: `docs/specs/SPEC-003-nightly-implement-review-loop.md` sections 2.1, 2.4, 2.5. Behaviors @B-003-1, @B-003-12.
+Read `AGENTS.md`, `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. In `mode=cloud`, use only the REST commands in GITHUB.md → "Cloud sandbox (REST only)". Behaviors @B-003-1, @B-003-12.
 
-This skill orchestrates. It does not repeat the queue rules (`.ai/scripts/nightly-queue.py`, AIF-29) or the loop rules (`review-loop`, AIF-30). It calls them.
+This skill orchestrates. It does not repeat the queue rules (`.ai/scripts/nightly-queue.py`) or the loop rules (`review-loop`). It calls them.
 
 ## Inputs
 - `mode`: `cloud` (the scheduled task) or `local` (a rehearsal in a session).

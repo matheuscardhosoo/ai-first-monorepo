@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make locks: read-only table of origin's lock registry (SPEC-AIF-12 section 4, slice S2).
+"""make locks: read-only table of origin's lock registry.
 
 Columns: path, plan, agent, host, age, time left, state. States:
 - live: lease ends in more than 30 minutes

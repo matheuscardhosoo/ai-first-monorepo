@@ -38,7 +38,7 @@ This evaluation audits the code quality, architectural compliance, and AI smells
 - **Remediation:** Remove redundant branches and enforce strict compiler types.
 
 ### C. Test Coverage Gaps
-- **Violation:** [e.g., Edge cases from EPIC-002 lack automated unit test assertions]
+- **Violation:** [e.g., Edge cases from EPIC-<NNN> lack automated unit test assertions]
 - **Severity:** Medium
 - **Remediation:** Add isolated mock unit tests in `packages/[target_domain]/tests/`.
 

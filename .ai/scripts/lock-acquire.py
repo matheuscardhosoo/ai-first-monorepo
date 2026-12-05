@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make lock-acquire PLAN=<PLAN-ID>: acquire the plan's locks in the remote-ref registry (SPEC-AIF-12)."""
+"""make lock-acquire PLAN=<PLAN-ID>: acquire the plan's locks in the remote-ref registry."""
 
 import os
 import sys

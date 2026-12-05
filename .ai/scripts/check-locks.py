@@ -5,11 +5,11 @@ Inherits from BaseAgenticValidator to guarantee structured JSON output ONLY and 
 
 Enforces:
 - File Lock Collision Gate: Active in_progress execution plans (docs/plans/*.md) must not lock overlapping files.
-- Registry Gate (SPEC-AIF-12): a path locked in `origin`'s refs/ai-locks/* by another plan collides
+- Registry Gate: a path locked in `origin`'s refs/ai-locks/* by another plan collides
   with a local in_progress plan. Paths compare by normalized, case-folded key.
 
 - Registry records: a lock ref whose commit is not a JSON owner record is a violation.
-- Overlaps (SPEC-AIF-12 section 3): a directory lock (path ending in `/`) collides with every path
+- Overlaps: a directory lock (path ending in `/`) collides with every path
   below it, by whole segments; a public-contract file at a domain root (`index.ts`, `api.go`,
   `__init__.py`) collides with every other plan's path in that domain.
 
@@ -20,7 +20,7 @@ past its lease plus grace (expired: `make lock-acquire` takes it over, so it nev
 check). An unreachable registry does not block a commit; `make lock-acquire` is the step that
 fails closed. Lease times come from lock_registry.lease_now, the clock lock-acquire uses.
 
-`--diff BASE` (`make check-locks-diff`, SPEC-AIF-12 F6/F10) checks only the paths the
+`--diff BASE` (`make check-locks-diff`) checks only the paths the
 branch changes since its merge base with BASE: a path that another plan locks in the
 registry (lock_registry.conflicts_for) is a violation. Own plans are $AI_PLAN_ID and
 every docs/plans/PLAN-*.md the diff touches. In CI (`CI` or `GITHUB_ACTIONS` is true) an
@@ -205,7 +205,7 @@ class LockValidator(BaseAgenticValidator):
                 if isinstance(item, dict) and item.get("mode", "").strip() == "shared-read":
                     warnings.append(
                         f"{plan_id} locks '{path.strip()}' with mode: shared-read, which is not enforced; "
-                        "it is held as exclusive (SPEC-AIF-12 section 3)"
+                        "it is held as exclusive"
                     )
                 clean_path = path.strip().replace(os.sep, "/")
                 if not clean_path:

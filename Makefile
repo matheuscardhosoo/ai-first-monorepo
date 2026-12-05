@@ -24,13 +24,13 @@ check-locks-diff: ## Fail when the branch diff since BASE changes a path another
 	@python3 .ai/scripts/check-locks.py --diff "$(or $(BASE),origin/master)"
 
 .PHONY: lock-acquire
-lock-acquire: ## Lock a plan's locked_files in origin's refs/ai-locks/* (usage: make lock-acquire PLAN=PLAN-AIF-21-01)
-	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-acquire PLAN=PLAN-AIF-21-01"; exit 2; fi
+lock-acquire: ## Lock a plan's locked_files in origin's refs/ai-locks/* (usage: make lock-acquire PLAN=PLAN-AIF-NN-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-acquire PLAN=PLAN-AIF-NN-01"; exit 2; fi
 	@python3 .ai/scripts/lock-acquire.py "$(PLAN)"
 
 .PHONY: lock-release
-lock-release: ## Release every registry lock of a plan (usage: make lock-release PLAN=PLAN-AIF-21-01)
-	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-release PLAN=PLAN-AIF-21-01"; exit 2; fi
+lock-release: ## Release every registry lock of a plan (usage: make lock-release PLAN=PLAN-AIF-NN-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make lock-release PLAN=PLAN-AIF-NN-01"; exit 2; fi
 	@python3 .ai/scripts/lock-release.py "$(PLAN)"
 
 .PHONY: lock-adopt
@@ -38,8 +38,8 @@ lock-adopt: ## Lock every in_progress plan found on origin's branches once; neve
 	@python3 .ai/scripts/lock-adopt.py $(if $(filter 1,$(DRY_RUN)),--dry-run,)
 
 .PHONY: agent-heartbeat
-agent-heartbeat: ## Renew every registry lock of a plan for 4 h (usage: make agent-heartbeat PLAN=PLAN-AIF-22-01)
-	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-heartbeat PLAN=PLAN-AIF-22-01"; exit 2; fi
+agent-heartbeat: ## Renew every registry lock of a plan for 4 h (usage: make agent-heartbeat PLAN=PLAN-AIF-NN-01)
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-heartbeat PLAN=PLAN-AIF-NN-01"; exit 2; fi
 	@python3 .ai/scripts/lock_registry.py heartbeat "$(PLAN)"
 
 # Runs once per make invocation before lint, test and verify. Only when AI_PLAN_ID is set;
@@ -55,7 +55,7 @@ agent-start: ## Create ../<repo>-wt/<plan-id> from origin/master, write the plan
 
 .PHONY: agent-finish
 agent-finish: ## Set plan status, release locks, remove the worktree if merged (usage: make agent-finish PLAN=<id> [STATUS=failed] [FORCE=1])
-	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-finish PLAN=PLAN-AIF-23-01"; exit 2; fi
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make agent-finish PLAN=PLAN-AIF-NN-01"; exit 2; fi
 	@python3 .ai/scripts/agent-finish.py "$(PLAN)" $(if $(STATUS),--status=$(STATUS),) $(if $(filter 1,$(FORCE)),--force,)
 
 .PHONY: locks
@@ -64,7 +64,7 @@ locks: ## Show origin's lock registry: path, plan, agent, host, age, time left, 
 
 .PHONY: unlock
 unlock: ## Human only: clear a plan's registry locks; a live lease needs FORCE=1 (usage: make unlock PLAN=<id> [FORCE=1])
-	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make unlock PLAN=PLAN-AIF-22-01"; exit 2; fi
+	@if [ -z "$(PLAN)" ]; then echo "Error: PLAN variable not set. E.g. make unlock PLAN=PLAN-AIF-NN-01"; exit 2; fi
 	@python3 .ai/scripts/unlock.py "$(PLAN)" $(if $(filter 1,$(FORCE)),--force,)
 
 .PHONY: check-boundaries
@@ -262,5 +262,5 @@ cycles: ## Fail on circular imports found by the code graph (skips without codeg
 	elif [ ! -d .codegraph ]; then echo "SKIP: no .codegraph/ index — run make code-index (see docs/code-intelligence.md)"; \
 	else codegraph cycles; fi
 
-# Product-only targets live in Makefile.local (starter file, absent in the template; SPEC-004 2.2).
+# Product-only targets live in Makefile.local (starter file, absent in the template).
 -include Makefile.local

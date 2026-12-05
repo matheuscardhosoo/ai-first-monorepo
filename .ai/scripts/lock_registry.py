@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Remote-ref lock registry (SPEC-AIF-12, slices S1 and S2).
+Remote-ref lock registry.
 
 A lock is a ref `refs/ai-locks/<encoded-path>` on `origin`. The ref points to a
 commit with an empty tree; the commit message is the owner record as JSON.
@@ -227,7 +227,7 @@ def is_contract(key: str) -> bool:
 
 
 def overlap(key_a: str, dir_a: bool, key_b: str, dir_b: bool) -> str:
-    """Conflict level between two locks of different plans (SPEC-AIF-12 section 3).
+    """Conflict level between two locks of different plans.
 
     Returns "conflict" for the same path, a directory lock that covers the other
     path, or a domain public-contract file with any other path in that domain;
@@ -571,7 +571,7 @@ def conflicts_for(
     clock: Callable[[], float] = time.time,
     now: Optional[datetime] = None,
 ) -> List[Conflict]:
-    """Other plans' live locks that cover `paths` (SPEC-AIF-12 F6, F10).
+    """Other plans' live locks that cover `paths`.
 
     A lock covers a path when `overlap` calls the pair a conflict: the same key,
     a directory lock above it, or a public-contract file of the same domain.

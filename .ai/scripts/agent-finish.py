@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make agent-finish PLAN=<id> [STATUS=completed|failed] [FORCE=1] (SPEC-AIF-12 section 1, F5).
+"""make agent-finish PLAN=<id> [STATUS=completed|failed] [FORCE=1].
 
 1. Refuse a dirty worktree, or a branch with commits that are not on origin. A branch that
    origin deleted (GitHub auto-delete) passes when it is merged; step 2 then pushes nothing.
@@ -89,7 +89,7 @@ def finish(repo: str, plan: str, *, status: str = "completed", force: bool = Fal
     fetched = _git(wt, ["fetch", "--quiet", remote, branch])
     branch_gone = fetched.returncode != 0
     if branch_gone:
-        # GitHub deletes the head branch after a merge (AIF-36): merged work counts as pushed.
+        # GitHub deletes the head branch after a merge: merged work counts as pushed.
         _git(wt, ["fetch", "--quiet", remote, "master"])
         on_master = _git(wt, ["merge-base", "--is-ancestor", "HEAD", f"{remote}/master"]).returncode == 0
         if not (on_master or pr_merged(branch)):

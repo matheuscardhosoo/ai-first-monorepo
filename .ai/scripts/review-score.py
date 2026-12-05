@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Merge-readiness score for one review round (SPEC-003 sections 2.2 and 2.3).
+Merge-readiness score for one review round.
 
 Usage:
     review-score.py <round.json> [--previous <round.json>] [--verify-failed]
@@ -9,7 +9,7 @@ Reads a ReviewRound JSON file and prints a Score JSON object on stdout:
     {"mrs", "risk_band", "threshold", "review_coverage", "verdict", "reasons"}
 
 Exit codes: 0 = score printed (any verdict), 2 = invalid input (the message names the field).
-Stdlib only. The script reads files only, never PR text (SPEC-003 2.4, finding T1).
+Stdlib only. The script reads files only, never PR text.
 Weights and thresholds are estimates; change them only by ADR (docs/adr/0003-*).
 """
 
@@ -62,7 +62,7 @@ def _enum(value: Any, allowed: tuple, field: str) -> None:
 
 
 def validate_round(data: Any) -> Dict[str, Any]:
-    """Check a ReviewRound against the SPEC-003 2.2 contract. Raises InputError."""
+    """Check a ReviewRound against the review round contract. Raises InputError."""
     if not isinstance(data, dict):
         raise InputError("<root>: expected a JSON object")
     _require(data, "round", int, "")
@@ -193,7 +193,7 @@ def _load(path: str, label: str) -> Dict[str, Any]:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Merge-readiness score for one review round (SPEC-003 2.3).")
+    parser = argparse.ArgumentParser(description="Merge-readiness score for one review round.")
     parser.add_argument("findings", help="ReviewRound JSON file")
     parser.add_argument("--previous", help="ReviewRound JSON file of the previous round")
     parser.add_argument("--verify-failed", action="store_true",
