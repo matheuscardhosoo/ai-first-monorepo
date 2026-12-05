@@ -66,7 +66,7 @@ class CheckIndexTest(unittest.TestCase):
         code, payload = self.run_check()
         self.assertEqual(code, 1)
         files = sorted(v["file"] for v in payload["violations"])
-        self.assertIn("INDEX.json", files)
+        self.assertEqual(files, ["INDEX.json", "MAP.md"])
         for violation in payload["violations"]:
             self.assertIn(violation["file"], violation["message"])
             self.assertIn("run make index-context", violation["message"])
@@ -87,6 +87,28 @@ class CheckIndexTest(unittest.TestCase):
         self.assertEqual([v["file"] for v in payload["violations"]], ["INDEX.json"])
         self.assertIn("run make index-context", payload["violations"][0]["message"])
         self.assertFalse(os.path.exists(self.path("INDEX.json")), "the check must write no file")
+
+    def test_stale_map_only_fails(self):
+        self.write("MAP.md", self.read("MAP.md") + "\nhand edit\n")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["MAP.md"])
+        self.assertIn("run make index-context", payload["violations"][0]["message"])
+
+    def test_invalid_index_json_fails(self):
+        self.write("INDEX.json", "{not json")
+        code, payload = self.run_check()
+        self.assertEqual(code, 1)
+        self.assertEqual([v["file"] for v in payload["violations"]], ["INDEX.json"])
+
+    def test_nested_worktree_ignored(self):
+        worktree = os.path.join(".claude", "worktrees", "wt")
+        os.makedirs(self.path(os.path.join(worktree, "packages", "demo")))
+        self.write(os.path.join(worktree, ".git"), "gitdir: /elsewhere/.git/worktrees/wt\n")
+        self.write(os.path.join(worktree, "AGENTS.md"), AGENTS_MD)
+        self.write(os.path.join(worktree, "packages", "demo", "AGENTS.md"), AGENTS_MD)
+        code, payload = self.run_check()
+        self.assertEqual((code, payload["violations"]), (0, []))
 
 
 if __name__ == "__main__":
