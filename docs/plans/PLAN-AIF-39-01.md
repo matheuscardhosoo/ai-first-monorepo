@@ -3,7 +3,7 @@ plan_id: "PLAN-AIF-39-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/67"
 epic_id: "EPIC-004"
 spec_id: "SPEC-004"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-worker-aif-39"
 created_at: "2026-12-05T22:30:00Z"
 last_checkpoint: "2026-12-05T23:30:00Z"
@@ -85,3 +85,4 @@ git checkout origin/master -- <locked paths>
 ## Run journal
 - 2026-12-05T22:30:00Z · implement-issue · plan · branch aif-39-onboard from origin/master in this worktree. · next: tests
 - 2026-12-05T23:30Z · implement-issue · steps 1–6 · test_onboard.py red (no onboard.py; then 6/6 end-to-end tests fail against a no-op stub) and green (14 passed). Fixture copies the repo instead of `git clone` because a background auto-gc repacked objects mid-clone; gc is off in the fixture. Added docs/adr/README.md: the only history folder without one. Generated reset files (INDEX.json, MAP.md, expected.json) are left for the post-apply steps of the next slice; onboarding prints the refresh command. · next: verify, PR
+- 2026-12-05T23:45Z · implement-issue · finish · make verify exit 0; one PR (no split: ~280 lines of code, the rest is tests, plan and docs). Locks released after the PR opened. · next: human review
