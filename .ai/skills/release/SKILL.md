@@ -19,7 +19,7 @@ Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. The agent dra
 ## 1. Range
 - Last tag: `git fetch --tags && git describe --tags --abbrev=0 2>/dev/null || echo "none"`.
 - If there is no tag: the range starts at the first commit, and the proposed version is `v0.1.0` (ask the human).
-- Gates must be green on `master`: `gh run list --branch master --limit 3 --json name,conclusion`. If the latest run is red, stop and report.
+- Run `make release-check 2>&1 | tail -n 40`. It passes only when every workflow run of the `origin/master` HEAD commit ended `success` (a missing or running run fails) and `make check-template` passes. On failure: stop and report its `reasons`. Do not draft a release from a red, running or unchecked `master`.
 
 ## 2. Collect
 `gh pr list --state merged --base master --search "merged:>=<last-tag-date>" --limit 100 --json number,title,labels,mergedAt`
@@ -40,8 +40,9 @@ Ask the human to confirm the version (options: proposed / other).
 ## 4. Changelog PR
 1. Load `git-workflow`; branch `chore/release-<version>`.
 2. In `CHANGELOG.md` (Keep a Changelog format): move the `## [Unreleased]` items under `## [<version>] - <YYYY-MM-DD>`, merge in the collected lines, and leave an empty `## [Unreleased]`. Create the file if it does not exist.
-3. If a package manifest holds the version (`pyproject.toml`, `package.json`), bump it in the same PR.
-4. Open the PR with `pr-lifecycle`. Title: `chore(release): <version>`.
+3. Set `version` in `.ai/template-sync/project.json` to `<version>` in the same PR (the template's latest release; products read it at each tag). If a package manifest holds the version (`pyproject.toml`, `package.json`), bump it too.
+4. If a shared change needs a product to edit a file it owns (a `starter` file in `.ai/template-sync/files.json`, such as `AGENTS.md`), add a `### Needs manual change` subsection to the version's section: 1 line per change, `` `<path>`: <what to change, in plain words> ``. Product updates list these lines in the proposal and never execute them (SPEC-004 2.3, "Release notes contract").
+5. Open the PR with `pr-lifecycle`. Title: `chore(release): <version>`.
 
 ## 5. Draft release (after the changelog PR is merged)
 `gh release create <version> --draft --target master --title "<version>" --notes-file <tmp.md>`

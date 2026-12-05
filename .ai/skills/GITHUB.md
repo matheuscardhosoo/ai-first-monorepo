@@ -21,10 +21,7 @@ If a task needs one of these, stop and ask the human (CONVENTIONS → Invariant 
 - **Check auth first:** `gh auth status >/dev/null 2>&1 || echo "gh not authenticated"`. If it fails, stop and tell the human to run `gh auth login`.
 
 ## Repository facts
-- Default branch: `master`. Merge style: squash (the PR title becomes the commit message).
-- Branch name: `<id-lowercase>-<slug>` for issue work (`aif-07-router-hygiene`), `fix/<slug>` or `chore/<slug>` otherwise.
-- Commit and PR title: `<ISSUE-ID>: <imperative summary>` (`AIF-07: Remove duplicated governance from search results`). Without an issue id: `<type>(<scope>): <summary>` with type in `feat | fix | docs | refactor | test | chore | ci`.
-- Labels: `ai-first`, `ready` (human only), `bug`, `design`, `evals`, `size:S|M|L`, area labels. See `docs/backlog/create-issues.sh` for the full list and colors.
+This repository's facts (default branch, merge style, branch and title format, labels) are in `docs/ops/repository.md`. Read it before any branch, commit or PR.
 
 ## Command cheat sheet
 | Need | Command |
