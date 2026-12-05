@@ -84,8 +84,8 @@ locked_files:
 
 ## 4. Steps
 - [x] **Step 1:** release notes + `render_body` — verify: `python3 -m pytest packages/common/tests/test_template_update_proposal.py -q`
-- [ ] **Step 2:** apply on `template/update` with the trailer guard, commit, `--force-with-lease` push
-- [ ] **Step 3:** find, edit or create the PR through an injected `gh` runner
+- [x] **Step 2:** apply on `template/update` with the trailer guard, commit, `--force-with-lease` push
+- [x] **Step 3:** find, edit or create the PR through an injected `gh` runner
 - [x] **Step 4:** `check-pr-body.py --branch template/update` — verify: `python3 -m pytest packages/common/tests/test_check_pr_body.py -q`
 - [x] **Step 5:** nightly-queue test
 - [ ] **Step 6:** guide "Take template releases", reference.md, CHANGELOG line
