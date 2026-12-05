@@ -204,9 +204,22 @@ def domain_of(key: str) -> str:
 
 
 def is_contract(key: str) -> bool:
-    """True for a public-contract file at a domain root (index.ts, api.go, __init__.py)."""
+    """True for a domain's public-contract file.
+
+    That is index.ts, api.go or __init__.py at the domain root, or the __init__.py of
+    the domain's Python package, named after the domain with '-' as '_':
+    `packages/<d>/<d_pkg>/__init__.py` or `packages/<d>/src/<d_pkg>/__init__.py`.
+    Other nested __init__.py files (`src/__init__.py`, `tests/__init__.py`) are not contracts.
+    """
     parts = key.split("/")
-    return len(parts) == 3 and parts[0] in DOMAIN_ROOTS and parts[2] in CONTRACT_FILES
+    if len(parts) < 3 or parts[0] not in DOMAIN_ROOTS:
+        return False
+    if len(parts) == 3:
+        return parts[2] in CONTRACT_FILES
+    package = parts[1].replace("-", "_")
+    if parts[-1] != "__init__.py":
+        return False
+    return parts[2:-1] == [package] or parts[2:-1] == ["src", package]
 
 
 def overlap(key_a: str, dir_a: bool, key_b: str, dir_b: bool) -> str:
@@ -384,6 +397,45 @@ def _resolve_now(repo: str, remote: str, now: Optional[str], clock: Optional[Clo
     return registry_now(repo, remote).now
 
 
+CLOCK_CACHE_FILE = os.path.join(".ai", "cache", "registry-clock.json")
+
+
+def lease_now(
+    repo: str,
+    remote: str = "origin",
+    *,
+    ttl: float = CACHE_TTL_S,
+    clock: Callable[[], float] = time.time,
+) -> datetime:
+    """The registry's time for a lease check: the one clock source every check shares.
+
+    `lock-acquire` compares leases with `registry_now` (the server's HTTP Date, or
+    the local clock for SSH and file remotes). Read-only checks (the edit hook,
+    check-locks, check-locks-diff) use this helper so that they agree with it.
+    The measured skew is cached next to the registry cache for `ttl` seconds.
+    """
+    path = os.path.join(repo, CLOCK_CACHE_FILE)
+    now_s = clock()
+    if ttl > 0:
+        try:
+            with open(path, encoding="utf-8") as handle:
+                data = json.load(handle)
+            if data.get("remote") == remote and 0 <= now_s - float(data["read_at"]) < ttl:
+                return utcnow() + timedelta(seconds=float(data["skew_s"]))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+    measured = registry_now(repo, remote)
+    try:
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        temporary = f"{path}.{os.getpid()}.tmp"
+        with open(temporary, "w", encoding="utf-8") as handle:
+            json.dump({"remote": remote, "read_at": now_s, "skew_s": measured.skew.total_seconds()}, handle)
+        os.replace(temporary, path)
+    except OSError:
+        pass
+    return measured.now
+
+
 def stealable(record: LockRecord, now: datetime) -> bool:
     """True when the lease ended more than GRACE ago. An unreadable lease is never stealable."""
     lease_until = parse_time(record.lease_until)
@@ -534,7 +586,7 @@ def conflicts_for(
     if not keys:
         return []
     registry = cached_registry(repo, remote, ttl=ttl, clock=clock)
-    moment = now or utcnow()
+    moment = now or lease_now(repo, remote, ttl=ttl, clock=clock)
     found: List[Conflict] = []
     for key, path in sorted(keys.items()):
         for entry in sorted(registry.values(), key=lambda e: e.ref):
