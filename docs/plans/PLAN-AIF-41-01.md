@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-41-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/69"
 epic_id: "EPIC-004"
 spec_id: "SPEC-004"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-worker-aif-41"
 created_at: "2026-12-06T03:00:00Z"
-last_checkpoint: "2026-12-06T03:00:00Z"
+last_checkpoint: "2026-12-06T03:40:00Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -79,3 +79,4 @@ git checkout origin/master -- <locked paths>
 
 ## Run journal
 - 2026-12-06T03:00Z · implement-issue · plan · branch aif-41-template-update from origin/master (AIF-40 merged as #77). · next: plan_file tests
+- 2026-12-06T03:40Z · implement-issue · steps 1–5 · test_template_update_plan.py red (no template-update.py: collection error, also against origin/master code), then 29 passed. mypy needed the dynamic-module return annotations removed. make verify exit 0. One PR: ~330 lines of code, 320 of tests. Release-notes reading (B-004-15) is left for the proposal slice. · next: PR, human review
