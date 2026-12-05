@@ -15,13 +15,16 @@ Enforces:
 
 Warnings (exit 0, one stderr line each, also in metadata.warnings): no `origin` remote, an
 unreachable registry, drift (an in_progress plan with no registry lock), two plans that change
-different files in one domain, and a `mode: shared-read` lock (not enforced). An unreachable
-registry does not block a commit; `make lock-acquire` is the step that fails closed.
+different files in one domain, a `mode: shared-read` lock (not enforced), and a registry lock
+past its lease plus grace (expired: `make lock-acquire` takes it over, so it never fails the
+check). An unreachable registry does not block a commit; `make lock-acquire` is the step that
+fails closed. Lease times come from lock_registry.lease_now, the clock lock-acquire uses.
 
 `--diff BASE` (`make check-locks-diff`, SPEC-AIF-12 F6/F10) checks only the paths the
 branch changes since its merge base with BASE: a path that another plan locks in the
 registry (lock_registry.conflicts_for) is a violation. Own plans are $AI_PLAN_ID and
-every docs/plans/PLAN-*.md the diff touches.
+every docs/plans/PLAN-*.md the diff touches. In CI (`CI` or `GITHUB_ACTIONS` is true) an
+unreadable registry or a missing `origin` is a violation (fail closed); locally it is a warning.
 """
 
 import argparse
@@ -291,6 +294,15 @@ class LockValidator(BaseAgenticValidator):
             return set()
 
         self.metadata["registry"] = "ok"
+        # Locks past lease + GRACE are free: lock-acquire steals them, so they only warn here.
+        # The time comes from the same clock lock-acquire uses (lock_registry.lease_now).
+        now = lock_registry.lease_now(self.repo_root, ttl=0)
+        expired = sorted(e.ref for e in entries.values()
+                         if not e.malformed and lock_registry.stealable(e.record, now))
+        for ref in expired:
+            record = entries[ref].record
+            warnings.append(f"expired: registry lock {record.describe()} on '{record.path}' is past its lease; "
+                            "lock-acquire takes it over, a human can clear it with make unlock")
         for entry in sorted(entries.values(), key=lambda e: e.ref):
             if entry.malformed:
                 self.add_violation(
@@ -305,7 +317,7 @@ class LockValidator(BaseAgenticValidator):
             for key, path in sorted(plan_keys[plan_id].items()):
                 ref = lock_registry.ref_for_key(key)
                 for other in sorted(entries.values(), key=lambda e: e.ref):
-                    if other.malformed or other.record.plan == plan_id or other.ref == ref:
+                    if other.malformed or other.record.plan == plan_id or other.ref == ref or other.ref in expired:
                         continue
                     other_key = other.record.key or lock_registry.lock_key(other.record.path)
                     level = lock_registry.overlap(
@@ -319,7 +331,7 @@ class LockValidator(BaseAgenticValidator):
                 held = entries.get(ref)
                 if held is None:
                     missing += 1
-                elif not held.malformed and held.record.plan != plan_id:
+                elif not held.malformed and held.record.plan != plan_id and held.ref not in expired:
                     self.add_violation(
                         file=path,
                         rule=COLLISION_RULE,
@@ -338,8 +350,25 @@ class LockValidator(BaseAgenticValidator):
         return subprocess.run(["git", *args], cwd=self.repo_root, capture_output=True, text=True,
                               timeout=60, check=False)
 
+    def _registry_unchecked(self, warnings: List[str], reason: str) -> None:
+        """An unread registry: a violation in CI (fail closed), a warning on a laptop (offline work)."""
+        if in_ci():
+            self.add_violation(
+                file=".",
+                rule=COLLISION_RULE,
+                message=f"The branch diff was not checked against the lock registry in CI: {reason}",
+                fix="Make origin's refs/ai-locks/* readable from CI (git ls-remote origin 'refs/ai-locks/*'), "
+                    "then re-run the job.",
+            )
+        else:
+            warnings.append(f"the branch diff was not checked against the lock registry: {reason}")
+
     def check_diff(self, base: str) -> None:
-        """Paths changed since the merge base with `base` that another plan locks: violations."""
+        """Paths changed since the merge base with `base` that another plan locks: violations.
+
+        This is the hard gate. In CI (`CI` or `GITHUB_ACTIONS` is true) an unreadable
+        registry fails closed; locally it is one warning, so offline work is not blocked.
+        """
         warnings: List[str] = []
         self.metadata["base"] = base
         merge_base = self._git("merge-base", base, "HEAD")
@@ -362,14 +391,14 @@ class LockValidator(BaseAgenticValidator):
         self.metadata["own_plans"] = sorted(own)
         if paths and not lock_registry.has_remote(self.repo_root):
             self.metadata["registry"] = "skipped"
-            warnings.append("no 'origin' remote: the branch diff was not checked against the lock registry.")
+            self._registry_unchecked(warnings, "no 'origin' remote")
         elif paths:
             try:
                 found = lock_registry.conflicts_for(paths, own, repo=self.repo_root, ttl=0)
                 self.metadata["registry"] = "ok"
             except lock_registry.RegistryError as exc:
                 self.metadata["registry"] = "unavailable"
-                warnings.append(f"the branch diff was not checked against the lock registry: {exc}")
+                self._registry_unchecked(warnings, str(exc))
                 found = []
             for conflict in found:
                 self.add_violation(
@@ -384,6 +413,11 @@ class LockValidator(BaseAgenticValidator):
         for warning in warnings:
             print(f"check-locks: warning: {warning}", file=sys.stderr)
         self.metadata["warnings"] = warnings
+
+
+def in_ci() -> bool:
+    """True on a CI runner: GitHub Actions sets GITHUB_ACTIONS=true, most others set CI=true."""
+    return any(os.environ.get(name, "").strip().lower() in ("true", "1") for name in ("CI", "GITHUB_ACTIONS"))
 
 
 if __name__ == "__main__":
