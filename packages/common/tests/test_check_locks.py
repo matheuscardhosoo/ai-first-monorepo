@@ -216,6 +216,39 @@ class RegistryCheckTest(unittest.TestCase):
         self.assertIn("expired", err)
 
     def push_raw_lock(self, ref, message):
+        self._push_raw_lock(ref, message)
+
+    def test_done_plan_does_not_hold_its_files(self):
+        """PR 55 re-review R1: a squash-merged plan still in_progress on master, marked done, holds nothing."""
+        self.write("PLAN-OLD-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/x/a.py")))
+        code, payload, _ = self.run_check()
+        self.assertEqual(code, 1)  # without the marker it is a collision
+        self.registry.mark_done(self.other, "PLAN-OLD-01")
+        code, payload, err = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(payload["violations"], [])
+        self.assertIn("PLAN-OLD-01", err)
+        self.assertIn("done", err)
+
+    def test_lease_time_reuses_the_clock_cache(self):
+        """PR 55 re-review R6: no extra uncached ls-remote for the lease time."""
+        self.registry.acquire(self.other, "PLAN-OTHER-01", ["packages/x/a.py"], branch="other")
+        self.write("PLAN-MINE-01.md", _plan("in_progress", _dict_item("packages/y/a.py")))
+        self.registry.lease_now(self.root)  # fills .ai/cache/registry-clock.json
+        real = self.registry.registry_now
+        calls = []
+
+        def counting(*args, **kwargs):
+            calls.append(args)
+            return real(*args, **kwargs)
+
+        with mock.patch.object(self.registry, "registry_now", counting):
+            code, payload, _ = self.run_check()
+        self.assertEqual(code, 0, payload)
+        self.assertEqual(calls, [])
+
+    def _push_raw_lock(self, ref, message):
         tree = subprocess.run(
             ["git", "hash-object", "-t", "tree", "-w", "--stdin"], cwd=self.other, input="",
             capture_output=True, text=True, check=True,

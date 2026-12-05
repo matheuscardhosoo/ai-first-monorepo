@@ -467,6 +467,16 @@ class LeaseTest(OriginTestCase):
 
 
 class StateTest(unittest.TestCase):
+    def test_plan_id_file_wins_over_environment(self):
+        """PR 55 re-review R4: the edited worktree's plan id beats the session's AI_PLAN_ID."""
+        with tempfile.TemporaryDirectory() as root:
+            with mock.patch.dict(os.environ, {"AI_PLAN_ID": "PLAN-SESSION-01"}):
+                self.assertEqual(lock_registry.current_plan(root), "PLAN-SESSION-01")
+                os.makedirs(os.path.join(root, ".ai", "cache"))
+                with open(os.path.join(root, ".ai", "cache", "plan-id"), "w", encoding="utf-8") as f:
+                    f.write("PLAN-WORKTREE-01\n")
+                self.assertEqual(lock_registry.current_plan(root), "PLAN-WORKTREE-01")
+
     """AIF-22: `make locks` states live | expiring | expired | orphan."""
 
     def record(self, lease_until="2026-12-04T14:00:00Z"):
@@ -687,6 +697,10 @@ class OverlapTest(OriginTestCase):
         self.assertFalse(is_contract("packages/x/src/__init__.py"))
         self.assertFalse(is_contract("packages/x/tests/__init__.py"))
         self.assertFalse(is_contract("packages/context-router/context_router/engine/__init__.py"))
+        # PR 55 re-review R7: TypeScript and Go contracts under src/.
+        self.assertTrue(is_contract("packages/web-sdk/src/index.ts"))
+        self.assertTrue(is_contract("packages/x/src/api.go"))
+        self.assertFalse(is_contract("packages/x/src/client.ts"))
         self.acquire(self.a, "PLAN-A-01", ["packages/context-router/context_router/__init__.py"])
         with self.assertRaises(lock_registry.LockConflict):
             self.acquire(self.b, "PLAN-B-01", ["packages/context-router/context_router/engine.py"])
@@ -838,6 +852,24 @@ class LockAdoptTest(OriginTestCase):
 
     def adopt(self, **kwargs):
         return self.adopt_module.adopt(self.b, **kwargs)
+
+    def commit_plan_on_master(self, plan, paths):
+        self.write(self.a, f"docs/plans/{plan}.md", _plan_text(plan, paths))
+        _commit_all(self.a, plan)
+        _git(self.a, "push", "-q", "origin", "HEAD:refs/heads/master")
+
+    def test_live_plan_on_master_is_adopted(self):
+        """PR 55 re-review R3: docs plans are committed straight to master and are live work."""
+        self.commit_plan_on_master("PLAN-DOCS-01", ["docs/guide/a.md"])
+        report = self.adopt()
+        self.assertEqual(report.adopted.get("PLAN-DOCS-01"), ["docs/guide/a.md"])
+
+    def test_done_plan_on_master_is_not_adopted(self):
+        """PR 55 re-review R1/R3: a squash-merged plan marked done is not re-locked."""
+        self.commit_plan_on_master("PLAN-MERGED-01", ["packages/m/a.py"])
+        lock_registry.mark_done(self.a, "PLAN-MERGED-01")
+        self.assertNotIn("PLAN-MERGED-01", self.adopt().adopted)
+        self.assertEqual(lock_registry.read_done(self.b), {"PLAN-MERGED-01"})
 
     def test_adopts_plans_on_two_branches_once(self):
         first = self.adopt()

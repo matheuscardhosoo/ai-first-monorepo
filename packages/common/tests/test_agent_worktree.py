@@ -197,6 +197,22 @@ class StartTest(RepoTestCase):
             self.assertIn('plan_id: "PLAN-AIF-99-02"', f.read())
         self.assertEqual(self.registry_plans(), ["PLAN-AIF-99-02"])
 
+    def test_rerun_with_leftover_branch_uses_a_numbered_branch(self):
+        """PR 55 re-review R2: the first run's branch is still there; the second run must start."""
+        first = self.start().run()
+        _git(self.main, "worktree", "remove", "--force", first)
+        lock_registry.release(self.main, "PLAN-AIF-99-01")
+        seed = os.path.join(self.tmp, "seed")
+        with open(os.path.join(seed, "docs", "plans", "PLAN-AIF-99-01.md"), "w") as f:
+            f.write('---\nplan_id: "PLAN-AIF-99-01"\nstatus: "failed"\n---\n')
+        _git(seed, "add", "-A")
+        _git(seed, "commit", "-q", "-m", "AIF-99: First attempt failed")
+        _git(seed, "push", "-q", "origin", "master")
+        second = self.start().run()
+        self.assertEqual(second, os.path.join(self.wt_root, "PLAN-AIF-99-02"))
+        self.assertEqual(_git(second, "branch", "--show-current"), "aif-99-add-the-thing-to-02")
+        self.assertIn("aif-99-add-the-thing-to", self.branches())  # the old branch is kept
+
 
 class StartRollbackTest(RepoTestCase):
     def test_failure_after_each_step_leaves_nothing(self):
@@ -315,6 +331,7 @@ class FinishTest(RepoTestCase):
         self.assertEqual(self.registry_plans(), [])
         self.assertIn("master", out.getvalue())
         self.assertIn("in_progress", out.getvalue())
+        self.assertEqual(lock_registry.read_done(self.main), {"PLAN-AIF-99-01"})  # re-review R1
         report = lock_adopt.adopt(self.main)
         self.assertEqual(report.adopted, {})
         self.assertEqual(self.registry_plans(), [])

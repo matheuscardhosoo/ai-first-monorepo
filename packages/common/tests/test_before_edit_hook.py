@@ -135,6 +135,34 @@ class BeforeEditHookTest(unittest.TestCase):
         for stdin in ("", "not json", json.dumps({"tool_input": {}})):
             self.assertEqual(self.run_hook(stdin).returncode, 0, stdin)
 
+    def make_worktree(self):
+        for args in (("config", "user.email", "t@example.com"), ("config", "user.name", "t"),
+                     ("commit", "-q", "--allow-empty", "-m", "base")):
+            _git(self.root, *args)
+        worktree = os.path.join(self._tmp.name, "root-wt", "PLAN-MINE-01")
+        _git(self.root, "worktree", "add", "-q", "-b", "mine", worktree)
+        os.makedirs(os.path.join(worktree, ".ai", "cache"))
+        with open(os.path.join(worktree, ".ai", "cache", "plan-id"), "w", encoding="utf-8") as f:
+            f.write("PLAN-MINE-01\n")
+        return worktree
+
+    def test_worktree_plan_id_wins_over_session_env(self):
+        """PR 55 re-review R4: the session exported another plan; the edited worktree's plan decides."""
+        worktree = self.make_worktree()
+        allowed = self.run_hook(_payload(os.path.join(worktree, MINE_FILE)), plan="PLAN-OTHER-01")
+        self.assertEqual((allowed.returncode, allowed.stderr), (0, ""))
+
+    def test_registry_module_comes_from_the_edited_worktree(self):
+        """PR 55 re-review R5: the worktree's own lock rules apply, not the project folder's."""
+        worktree = self.make_worktree()
+        scripts = os.path.join(worktree, ".ai", "scripts")
+        os.makedirs(scripts, exist_ok=True)
+        with open(os.path.join(scripts, "lock_registry.py"), "w", encoding="utf-8") as f:
+            f.write("def current_plan(root):\n    return ''\n")
+        result = self.run_hook(_payload(os.path.join(worktree, OTHER_FILE)), plan="")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("no plan id", result.stderr)
+
     def test_settings_register_the_hook(self):
         with open(SETTINGS, encoding="utf-8") as f:
             settings = json.load(f)
