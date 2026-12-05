@@ -24,7 +24,7 @@ from .indexer import (
     parse_agents_file,
     parse_frontmatter,
     scan_session_artifacts,
-    IGNORE_DIRS,
+    is_skipped_dir,
 )
 
 DEFAULT_DB_REL_PATH = os.path.join(".ai", "cache", "context_index.db")
@@ -255,12 +255,7 @@ class ContextSearchEngine:
         # 1. Discover all AGENTS.md files on disk
         disk_files: Dict[str, Tuple[str, float]] = {}  # domain -> (abs_path, mtime)
         for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d not in IGNORE_DIRS
-                and not any(root.endswith(os.sep + ign) for ign in IGNORE_DIRS)
-            ]
+            dirs[:] = [d for d in dirs if not is_skipped_dir(self.repo_root, root, d)]
             if "AGENTS.md" in files:
                 fpath = os.path.join(root, "AGENTS.md")
                 rel = os.path.relpath(fpath, self.repo_root).replace(os.sep, "/")

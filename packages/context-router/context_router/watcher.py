@@ -11,7 +11,7 @@ import signal
 from typing import Dict, Any, Optional, Callable
 
 from .engine import ContextSearchEngine
-from .indexer import IGNORE_DIRS
+from .indexer import is_skipped_dir
 
 
 class ContextFileWatcher:
@@ -35,12 +35,7 @@ class ContextFileWatcher:
         """Scan directory tree for AGENTS.md files and capture modification times."""
         files_map: Dict[str, float] = {}
         for root, dirs, files in os.walk(self.repo_root):
-            dirs[:] = [
-                d
-                for d in dirs
-                if d not in IGNORE_DIRS
-                and not any(root.endswith(os.sep + ign) for ign in IGNORE_DIRS)
-            ]
+            dirs[:] = [d for d in dirs if not is_skipped_dir(self.repo_root, root, d)]
             if "AGENTS.md" in files:
                 fpath = os.path.join(root, "AGENTS.md")
                 try:

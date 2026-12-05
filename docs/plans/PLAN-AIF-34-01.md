@@ -67,7 +67,7 @@ locked_files:
 ## 4. Steps
 - [x] **Step 1:** Write a failing test in `packages/context-router/tests/test_indexer.py`. Add a directory `nested/wt/` with a `.git` file and an `AGENTS.md` to a fixture repo. Assert that `RepositoryContextScanner(root).scan()` returns no domain under `nested/wt`. Add a second case: `.claude/worktrees/wt/AGENTS.md` with no `.git` file is also skipped.
 - [x] **Step 2:** Add one shared helper in `indexer.py` that says if a directory must be skipped: its name is in `IGNORE_DIRS`, it holds a `.git` entry and is not the repo root, or its path relative to the root starts with `.claude/worktrees`. Use it in `RepositoryContextScanner.scan`.
-- [ ] **Step 3:** Use the same helper in the `os.walk` loops of `engine.py` and `watcher.py`.
+- [x] **Step 3:** Use the same helper in the `os.walk` loops of `engine.py` and `watcher.py`.
 - [ ] **Step 4:** After PR #56 merges: delete `_in_nested_checkout` and `_own_files` from `.ai/scripts/check-index.py`, and pass `scanner.scan()` directly. Keep the tests in `packages/common/tests/test_check_index.py`; they must still pass. Remove the nested-worktree sentence from its `FIX` text.
 
 ## 5. Rollback
