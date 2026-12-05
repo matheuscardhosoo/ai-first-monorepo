@@ -66,6 +66,25 @@ Then follow the road on [Life of a change](lifecycle.md). Your first two decisio
 
 When you add a domain, give it a manifest, an `AGENTS.md` of max 2,500 bytes, and at least 2 eval questions in `packages/agent-evals/datasets-product.json`. Then run `make index-context` and `make eval-accept`.
 
+## Take template releases
+
+When the template publishes a release, bring its shared files into your repository with 1 pull request:
+
+```bash
+make template-update DRY_RUN=1   # print the plan, change nothing
+make template-update             # push branch template/update and open or refresh its pull request
+```
+
+It merges each shared file three ways (your copy, the template at your recorded release, the new release) and never touches your starter files. Read the pull request top-down:
+
+1. **Conflicts.** Resolve each one on the `template/update` branch. Your file is kept, or it holds `<<<<<<< local` markers.
+2. **Needs manual change.** Apply each line by hand, for example in `AGENTS.md`, or reject it. The tool never runs these lines.
+3. **Kept deleted.** Files you deleted stay deleted.
+
+Then merge the pull request yourself. A new release refreshes the same pull request. If you pushed your own fix to the branch, merge or close the pull request first.
+
+**A repository created before `make onboard` existed** has no recorded release. Record it once by hand: in `.ai/template-sync/project.json`, set `"template": {"repository": "<template owner>/<template name>", "version": "<the release your copy started from>"}`. Commit it, then run `make template-update DRY_RUN=1`.
+
 ## Tips for the first weeks
 
 - **Start small.** Do 2 or 3 trivial issues first, so you see the whole road end to end in 1 hour.

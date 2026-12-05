@@ -89,7 +89,7 @@ Run every command from the repository root. `make help` prints the same list.
 
 | Command | What it does |
 |---|---|
-| `make check-pr-body BODY=<file>` | Checks a PR body against the template: required sections and footer. |
+| `make check-pr-body BODY=<file> [BRANCH=<head branch>]` | Checks a PR body against the template: required sections and footer. The first line is `Closes #<n>`; with `BRANCH=template/update` it may be `Template release: v<version>`. |
 | `make review-score FINDINGS=<file>` | Scores one review round and prints the readiness score and a verdict. |
 | `make review-loop-next STATE=<file>` | Prints the next step of the review loop: fix, back to the implementer, ready or stop. |
 | `make review-calibration` | Writes a report of false-positive and missed review findings from reactions on merged PRs. |
@@ -103,7 +103,7 @@ Run every command from the repository root. `make help` prints the same list.
 | `make install-hooks` | Turns on the git pre-commit check. |
 | `make install-agents` | Writes the MCP tool config for Claude Code, Cursor and Gemini from `.ai/mcp/servers.json`. |
 | `make onboard NAME=<name> OWNER=<owner> DESCRIPTION="..." PREFIX=<PREFIX> [PREVIEW=1]` | Once, in a new copy of the template: deletes the example domains and the template history, writes your identity into the shared and starter files and `.ai/template-sync/project.json`, resets the changelog and the product eval questions, then runs `make index-context`, `make eval-accept` and `make verify` and prints the host steps. Needs a clean tree. `PREVIEW=1` prints the plan and changes nothing. A second run reports "already onboarded". |
-| `make template-update DRY_RUN=1 [TEMPLATE_URL=<url or path>]` | In a product repository: fetches the template release tags into `refs/template/*`, picks the highest release above the one in `.ai/template-sync/project.json`, and prints a per-file plan for the shared files (three-way merge; local changes kept; conflicts, manual changes and kept-deleted files listed first). Prints "up to date with <version>" when no newer release exists. Needs a clean tree. Only the dry run exists yet: it changes no file, branch or pull request. |
+| `make template-update [DRY_RUN=1] [TEMPLATE_URL=<url or path>]` | In a product repository: fetches the template release tags into `refs/template/*`, picks the highest release above the one in `.ai/template-sync/project.json`, and merges each shared file three ways (local changes kept; conflicts, manual changes from the release notes and kept-deleted files listed first). `DRY_RUN=1` prints the plan and changes nothing. Without it: 1 commit with the trailer `Template-Update: <version>` on branch `template/update`, pushed with `--force-with-lease`, and 1 pull request opened or refreshed. It never merges, and stops when the branch holds a human commit. Prints "up to date with <version>" when no newer release exists. Needs a clean tree. |
 
 ## Skills
 

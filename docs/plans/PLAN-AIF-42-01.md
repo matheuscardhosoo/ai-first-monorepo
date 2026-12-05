@@ -88,7 +88,7 @@ locked_files:
 - [x] **Step 3:** find, edit or create the PR through an injected `gh` runner
 - [x] **Step 4:** `check-pr-body.py --branch template/update` — verify: `python3 -m pytest packages/common/tests/test_check_pr_body.py -q`
 - [x] **Step 5:** nightly-queue test
-- [ ] **Step 6:** guide "Take template releases", reference.md, CHANGELOG line
+- [x] **Step 6:** guide "Take template releases", reference.md, CHANGELOG line
 
 ## 5. Rollback
 ```bash
