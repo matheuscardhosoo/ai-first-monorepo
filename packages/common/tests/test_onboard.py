@@ -1,0 +1,329 @@
+"""Tests for `make onboard` (.ai/scripts/onboard.py) and its pure core in template_sync.py.
+
+Behaviors @B-004-4, @B-004-5, @B-004-7, @B-004-9, @B-004-10. The end-to-end tests copy the
+tracked files of this repository into a temporary git repository and onboard that copy; the
+real checkout is never touched.
+"""
+
+import importlib.util
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from typing import Dict, List, Optional
+
+REPO_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+SCRIPTS = os.path.join(REPO_ROOT, ".ai", "scripts")
+ANSWER_VARS = ("NAME", "OWNER", "DESCRIPTION", "PREFIX", "PREVIEW")
+PROJECT_FILE = os.path.join(REPO_ROOT, ".ai", "template-sync", "project.json")
+ANSWERS = {"NAME": "invoice-hub", "OWNER": "acme", "DESCRIPTION": "Invoices for small shops.", "PREFIX": "XYZ"}
+
+
+def _load(name: str, filename: str):
+    spec = importlib.util.spec_from_file_location(name, os.path.join(SCRIPTS, filename))
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+template_sync = _load("template_sync", "template_sync.py")
+onboard = _load("onboard", "onboard.py")
+with open(PROJECT_FILE, encoding="utf-8") as _handle:
+    PROJECT = json.load(_handle)
+IN_TEMPLATE = PROJECT["template"] is None
+
+
+def _git(cwd: str, *args: str) -> str:
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+def _map(reset: Optional[List[str]] = None, **groups: List[str]) -> dict:
+    full: Dict[str, List[str]] = {"shared": [], "starter": [], "example": [], "history": []}
+    full.update(groups)
+    return {"schema": 1, "groups": full, "reset_on_onboard": reset or []}
+
+
+# --------------------------------------------------------------------------- pure core
+
+
+class PlanOnboardingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.file_map = template_sync.parse_file_map(
+            _map(
+                reset=["CHANGELOG.md"],
+                shared=["Makefile", "docs/plans/README.md"],
+                starter=["CHANGELOG.md", "AGENTS.md"],
+                example=["packages/auth/"],
+                history=["docs/plans/", "docs/rca/"],
+            )
+        )
+        self.answers = template_sync.validate_answers(
+            {"name": "invoice-hub", "owner": "acme", "description": "Invoices.", "prefix": "XYZ"}
+        )
+
+    def test_deletes_example_and_history_but_keeps_folder_readme(self) -> None:
+        paths = [
+            "Makefile",
+            "AGENTS.md",
+            "CHANGELOG.md",
+            "packages/auth/a.py",
+            "packages/auth/tests/test_a.py",
+            "docs/plans/README.md",
+            "docs/plans/PLAN-XYZ-1-01.md",
+            "docs/rca/README.md",
+            "docs/rca/sub/README.md",
+            "docs/rca/INC-1.md",
+        ]
+        plan = template_sync.plan_onboarding(self.file_map, paths, self.answers)
+        self.assertEqual(
+            plan.delete,
+            [
+                "docs/plans/PLAN-XYZ-1-01.md",
+                "docs/rca/INC-1.md",
+                "docs/rca/sub/README.md",
+                "packages/auth/a.py",
+                "packages/auth/tests/test_a.py",
+            ],
+        )
+        self.assertEqual(plan.rewrite, [])
+        self.assertEqual(plan.reset, ["CHANGELOG.md"])
+
+    def test_unmapped_path_is_kept(self) -> None:
+        plan = template_sync.plan_onboarding(self.file_map, ["notes.txt", "packages/auth/a.py"], self.answers)
+        self.assertEqual(plan.delete, ["packages/auth/a.py"])
+
+    def test_reset_lists_only_present_paths(self) -> None:
+        plan = template_sync.plan_onboarding(self.file_map, ["Makefile"], self.answers)
+        self.assertEqual(plan.reset, [])
+
+
+class ValidateAnswersTest(unittest.TestCase):
+    def good(self) -> Dict[str, Optional[str]]:
+        return {"name": "invoice-hub", "owner": "acme", "description": "Invoices.", "prefix": "XYZ"}
+
+    def test_valid_answers_pass(self) -> None:
+        answers = template_sync.validate_answers(self.good())
+        self.assertEqual(answers["name"], "invoice-hub")
+        self.assertEqual(answers["prefix"], "XYZ")
+
+    def test_missing_value_is_required(self) -> None:
+        for field in ("name", "owner", "description", "prefix"):
+            for empty in (None, "", "   "):
+                raw = self.good()
+                raw[field] = empty
+                with self.assertRaises(template_sync.OnboardingError) as ctx:
+                    template_sync.validate_answers(raw)
+                self.assertIn(f"{field} is required", str(ctx.exception))
+
+    def test_invalid_values_fail_with_the_spec_regexes(self) -> None:
+        cases = {
+            "name": ["Invoice", "a", "-x", "x" * 101],
+            "owner": ["-acme", "a" * 40, "ac me"],
+            "description": ["has `code`", "two\nlines", "x" * 201],
+            "prefix": ["xyz", "X", "1AB", "ABCDEFGHIJK"],
+        }
+        for field, values in cases.items():
+            for value in values:
+                raw = self.good()
+                raw[field] = value
+                with self.assertRaises(template_sync.OnboardingError, msg=f"{field}={value!r}") as ctx:
+                    template_sync.validate_answers(raw)
+                self.assertIn(field, str(ctx.exception))
+
+    def test_every_problem_is_listed(self) -> None:
+        with self.assertRaises(template_sync.OnboardingError) as ctx:
+            template_sync.validate_answers({"name": None, "owner": None, "description": None, "prefix": "x"})
+        message = str(ctx.exception)
+        for part in ("name is required", "owner is required", "description is required", "prefix"):
+            self.assertIn(part, message)
+
+
+class OnboardedProjectTest(unittest.TestCase):
+    def test_records_template_origin_and_new_identity(self) -> None:
+        project = template_sync.parse_project(
+            {
+                "schema": 1,
+                "identity": {
+                    "name": "tmpl",
+                    "repository": "someone/tmpl",
+                    "description": "The template.",
+                    "issue_prefix": "TPL",
+                },
+                "version": "v1.2.3",
+                "template": None,
+            }
+        )
+        answers = template_sync.validate_answers(
+            {"name": "invoice-hub", "owner": "acme", "description": "Invoices.", "prefix": "XYZ"}
+        )
+        result = template_sync.onboarded_project(project, answers)
+        self.assertEqual(result["template"], {"repository": "someone/tmpl", "version": "v1.2.3"})
+        self.assertEqual(result["identity"]["repository"], "acme/invoice-hub")
+        self.assertEqual(result["identity"]["issue_prefix"], "XYZ")
+        self.assertEqual(result["identity"]["description"], "Invoices.")
+        # The result is a valid product project.json.
+        self.assertIsNotNone(template_sync.parse_project(dict(result))["template"])
+
+
+# --------------------------------------------------------------------------- end to end on a copy
+
+
+@unittest.skipUnless(IN_TEMPLATE, "onboarding runs only on a copy of the template; this repository is onboarded")
+class OnboardCopyTest(unittest.TestCase):
+    """Each test copies a committed copy of this repository's tracked (and new, unignored) files."""
+
+    pristine = ""
+    _tmp: Optional[tempfile.TemporaryDirectory] = None
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.pristine = os.path.join(os.path.realpath(cls._tmp.name), "pristine")
+        os.makedirs(cls.pristine)
+        out = subprocess.run(
+            ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+        ).stdout.decode("utf-8")
+        for rel in sorted({p for p in out.split("\0") if p}):
+            src = os.path.join(REPO_ROOT, rel)
+            if not os.path.isfile(src) or os.path.islink(src):
+                continue
+            dst = os.path.join(cls.pristine, rel)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copyfile(src, dst)
+        _git(cls.pristine, "init", "-q", "-b", "master")
+        # No background gc or maintenance: it would repack objects while setUp copies the repository.
+        _git(cls.pristine, "config", "gc.auto", "0")
+        _git(cls.pristine, "config", "maintenance.auto", "false")
+        _git(cls.pristine, "add", "-A")
+        _git(cls.pristine, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "copy")
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        if cls._tmp is not None:
+            cls._tmp.cleanup()
+
+    def setUp(self) -> None:
+        self._case = tempfile.TemporaryDirectory()
+        self.repo = os.path.join(os.path.realpath(self._case.name), "repo")
+        shutil.copytree(self.pristine, self.repo, symlinks=True)
+        _git(self.repo, "config", "user.email", "t@example.com")
+        _git(self.repo, "config", "user.name", "t")
+        self.head = _git(self.repo, "rev-parse", "HEAD")
+
+    def tearDown(self) -> None:
+        self._case.cleanup()
+
+    def run_onboard(self, answers: Dict[str, str], use_make: bool = False) -> subprocess.CompletedProcess:
+        env = {k: v for k, v in os.environ.items() if k not in ANSWER_VARS and k != "MAKEFLAGS"}
+        if use_make:
+            cmd = ["make", "-s", "onboard"] + [f"{k}={v}" for k, v in answers.items()]
+        else:
+            cmd = [sys.executable, ".ai/scripts/onboard.py"]
+            env.update(answers)
+        return subprocess.run(cmd, cwd=self.repo, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+
+    def assert_unchanged(self) -> None:
+        self.assertEqual(_git(self.repo, "status", "--porcelain"), "")
+        self.assertEqual(_git(self.repo, "rev-parse", "HEAD"), self.head)
+
+    def exists(self, rel: str) -> bool:
+        return os.path.exists(os.path.join(self.repo, rel))
+
+    def history_entries(self) -> List[str]:
+        with open(os.path.join(self.repo, ".ai", "template-sync", "files.json"), encoding="utf-8") as f:
+            return json.load(f)["groups"]["history"]
+
+    def test_apply_removes_examples_and_history(self) -> None:  # @B-004-4
+        result = self.run_onboard(ANSWERS)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        for gone in ("apps/web", "apps/api-gateway", "packages/auth", "packages/database"):
+            self.assertFalse(self.exists(gone), gone)
+        for kept in ("packages/common", "packages/context-router", "packages/agent-evals"):
+            self.assertTrue(self.exists(kept), kept)
+        for entry in self.history_entries():
+            folder = os.path.join(self.repo, entry)
+            files = [
+                os.path.relpath(os.path.join(d, f), folder) for d, _, names in os.walk(folder) for f in names
+            ]
+            self.assertEqual(files, ["README.md"], entry)
+        with open(os.path.join(self.repo, ".ai", "template-sync", "project.json"), encoding="utf-8") as f:
+            project = json.load(f)
+        self.assertEqual(project["identity"]["repository"], "acme/invoice-hub")
+        self.assertEqual(
+            project["template"], {"repository": PROJECT["identity"]["repository"], "version": PROJECT["version"]}
+        )
+
+    def test_preview_changes_nothing(self) -> None:  # @B-004-5
+        result = self.run_onboard({**ANSWERS, "PREVIEW": "1"}, use_make=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        file_map = template_sync.parse_file_map(json.loads(_git(self.repo, "show", "HEAD:.ai/template-sync/files.json")))
+        paths = _git(self.repo, "ls-files").splitlines()
+        expected = template_sync.plan_onboarding(file_map, paths, template_sync.validate_answers(
+            {"name": "invoice-hub", "owner": "acme", "description": "x", "prefix": "XYZ"}
+        )).delete
+        self.assertGreater(len(expected), 20)
+        listed = {line.strip()[2:] for line in result.stdout.splitlines() if line.strip().startswith("- ")}
+        self.assertEqual(set(expected) - listed, set())
+        self.assertIn(f"Delete ({len(expected)} files)", result.stdout)
+        self.assert_unchanged()
+
+    def test_missing_name_without_terminal(self) -> None:  # @B-004-7
+        answers = {k: v for k, v in ANSWERS.items() if k != "NAME"}
+        result = self.run_onboard(answers)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("name is required", result.stderr)
+        self.assert_unchanged()
+
+    def test_second_run_keeps_owner_work(self) -> None:  # @B-004-9
+        self.assertEqual(self.run_onboard(ANSWERS).returncode, 0)
+        for rel in ("packages/billing/AGENTS.md", "docs/epics/EPIC-001.md"):
+            os.makedirs(os.path.dirname(os.path.join(self.repo, rel)), exist_ok=True)
+            with open(os.path.join(self.repo, rel), "w", encoding="utf-8") as f:
+                f.write("# owner work\n")
+        _git(self.repo, "add", "-A")
+        _git(self.repo, "commit", "-q", "-m", "onboarded, then owner work")
+        self.head = _git(self.repo, "rev-parse", "HEAD")
+        result = self.run_onboard(ANSWERS)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("already onboarded", result.stdout)
+        self.assertTrue(self.exists("packages/billing/AGENTS.md"))
+        self.assertTrue(self.exists("docs/epics/EPIC-001.md"))
+        self.assert_unchanged()
+
+    def test_dirty_tree_refused(self) -> None:  # @B-004-10
+        with open(os.path.join(self.repo, "README.md"), "a", encoding="utf-8") as f:
+            f.write("\nlocal edit\n")
+        result = self.run_onboard(ANSWERS)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("commit or discard", result.stderr)
+        self.assertEqual(_git(self.repo, "status", "--porcelain"), "M README.md")
+        self.assertTrue(self.exists("packages/auth"))
+
+    def test_failure_after_apply_started_prints_undo(self) -> None:
+        calls = []
+
+        def failing_remove(path: str) -> None:
+            calls.append(path)
+            if len(calls) == 2:
+                raise OSError("disk full")
+            os.remove(path)
+
+        out, err = io.StringIO(), io.StringIO()
+        env = dict(ANSWERS)
+        code = onboard.run(self.repo, env, interactive=False, out=out, err=err, remove=failing_remove)
+        self.assertEqual(code, 1)
+        self.assertIn("disk full", err.getvalue())
+        self.assertIn("git restore . && git clean -fd", err.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()

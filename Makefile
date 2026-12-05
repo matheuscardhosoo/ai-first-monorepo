@@ -87,6 +87,11 @@ check-index: ## Check that INDEX.json and MAP.md match the AGENTS.md files
 check-agent-docs: ## Check that tool-specific instruction files only wrap AGENTS.md
 	@python3 .ai/scripts/check-agent-docs.py
 
+.PHONY: onboard
+onboard: ## Turn a new copy of the template into your repository (usage: make onboard NAME=invoice-hub OWNER=acme DESCRIPTION="..." PREFIX=INV [PREVIEW=1])
+	@# make exports command-line variables, so the script reads NAME, OWNER, DESCRIPTION, PREFIX, PREVIEW from its environment.
+	@python3 .ai/scripts/onboard.py
+
 .PHONY: check-template
 check-template: ## Check every tracked file is in exactly 1 group of .ai/template-sync/files.json (prints SKIP in a product repository)
 	@python3 .ai/scripts/check-template.py
