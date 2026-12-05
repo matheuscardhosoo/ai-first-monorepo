@@ -3,6 +3,7 @@ domain: "apps/web"
 depends_on:
   - "apps/api-gateway"
   - "packages/common"
+status: "planned"
 ---
 
 # Web Application Specification (apps/web/AGENTS.md)

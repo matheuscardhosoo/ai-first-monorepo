@@ -44,10 +44,21 @@ If a task needs one of these, stop and ask the human (CONVENTIONS → Invariant 
 | Mark PR ready | `gh pr ready <n>` |
 | Re-run failed jobs | `gh run rerun <id> --failed` (max 1 time, only for a flaky or infra failure) |
 
-## If `gh` cannot reach GitHub
-Some sandboxes block GraphQL. Most `gh issue` / `gh pr` commands use GraphQL. Fall back to REST through `gh api`:
-- Create an issue: `gh api repos/{owner}/{repo}/issues -f title="..." -F body=@<tmp.md>`
-- Create a PR: `gh api repos/{owner}/{repo}/pulls -f title="..." -f head=<branch> -f base=master -F body=@<tmp.md>`
-- Comment: `gh api repos/{owner}/{repo}/issues/<n>/comments -F body=@<tmp.md>`
+## Cloud sandbox (REST only)
+Cloud runs (the nightly run, `mode=cloud`) and some other sandboxes block GraphQL, and most `gh issue` / `gh pr` commands use GraphQL. Use REST through `gh api` there. Add `--jq` to bound the output.
+
+| Need | REST command |
+|---|---|
+| List `ready` issues | `gh api "repos/{owner}/{repo}/issues?state=open&labels=ready&per_page=100" --jq 'map(select(.pull_request\|not)) \| map({number, title, labels: [.labels[].name]})'` |
+| Read an issue | `gh api repos/{owner}/{repo}/issues/<n> --jq '{number, title, state, body, labels: [.labels[].name]}'` |
+| List open PRs | `gh api "repos/{owner}/{repo}/pulls?state=open&per_page=100" --jq 'map({number, title, draft, head: .head.ref, base: .base.ref})'` |
+| Create a draft PR | `gh api repos/{owner}/{repo}/pulls -f title="<ID>: <summary>" -f head=<branch> -f base=<base> -F draft=true -F body=@<tmp.md>` |
+| Edit a PR body | `gh api -X PATCH repos/{owner}/{repo}/pulls/<n> -F body=@<tmp.md>` |
+| Post a PR review with inline comments | `gh api -X POST repos/{owner}/{repo}/pulls/<n>/reviews --input <review.json>` with `{"event": "COMMENT", "body": "...", "comments": [{"path": "...", "line": 12, "side": "RIGHT", "body": "..."}]}` |
+| Add a label | `gh api repos/{owner}/{repo}/issues/<n>/labels -f "labels[]=needs-human"` |
+| Comment on an issue or PR | `gh api repos/{owner}/{repo}/issues/<n>/comments -F body=@<tmp.md>` |
+| Create an issue | `gh api repos/{owner}/{repo}/issues -f title="..." -F body=@<tmp.md>` |
+
+`gh pr ready` uses GraphQL. In the cloud, leave the PR draft and say in the report that a human marks it ready, or use `gh api graphql` only where the sandbox allows it.
 
 If REST also fails (HTTP 403 "Resource not accessible"), the token lacks permission. Save the text to `docs/backlog/<slug>.md`, and tell the human which action is pending.

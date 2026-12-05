@@ -41,6 +41,16 @@
         "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}"
       },
       "description": "Used by Skill 06 (Maintenance & SRE) to fetch stack traces and incident payloads directly."
+    },
+    "codegraph": {
+      "default": false,
+      "command": "codegraph",
+      "args": [
+        "serve",
+        "--mcp",
+        "--no-telemetry"
+      ],
+      "description": "Code symbol/call graph (CodeGraph). Enable after `make code-index`."
     }
   }
 }

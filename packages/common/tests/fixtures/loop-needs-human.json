@@ -1,0 +1,1 @@
+{"gate": "green", "fix_attempts": 0, "round": 1, "max_rounds": 3, "score": {"mrs": 75, "risk_band": "low", "threshold": 80, "review_coverage": 1.0, "verdict": "NEEDS-HUMAN", "reasons": ["open major with effort L: pkg/a.py:design:9f9f9f"]}, "open_findings": ["pkg/a.py:design:9f9f9f"]}

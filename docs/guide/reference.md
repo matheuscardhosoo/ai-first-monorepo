@@ -30,10 +30,14 @@ Run every command from the repository root. `make help` prints the same list.
 | Command | What it checks |
 |---|---|
 | `make check-locks` | No two active plans lock the same file. Also compares plans with the lock registry on GitHub. |
+| `make check-locks-diff` | Every file this branch changes is free of other plans' locks in the registry. |
 | `make check-boundaries` | Packages never import apps, nobody imports another package's internals, and packages have no import cycles. |
 | `make check-agent-docs` | `CLAUDE.md` and `GEMINI.md` only import `AGENTS.md`, and every skill and agent file has the right header. |
 | `make check-context-budget` | The root `AGENTS.md` is under 5,000 bytes, and each domain `AGENTS.md` is under 2,500 bytes. |
 | `make check-docs` | This guide only names real commands and files, and names every command, skill and agent. |
+| `make check-knowledge` | Every lesson in `docs/knowledge/lessons-learned.md` has a date and names the check that enforces it. |
+| `make check-pr-template-sync` | `.github/pull_request_template.md` is an exact copy of `.ai/templates/06-pull-request.md`. |
+| `make cycles` | No import cycles in code, using CodeGraph. Skips when CodeGraph is not installed. |
 | `make check-mcp-configs` | Each editor's MCP config matches `.ai/mcp/servers.json`. |
 | `make eval-gate` | The context search still finds the right rules for every test question. |
 
@@ -43,6 +47,12 @@ Run every command from the repository root. `make help` prints the same list.
 |---|---|
 | `make lock-acquire PLAN=PLAN-AIF-21-01` | Writes the plan's file locks to GitHub (`refs/ai-locks/*`), so agents on other branches see them. |
 | `make lock-release PLAN=PLAN-AIF-21-01` | Removes those locks when the plan is done or abandoned. |
+| `make locks` | Lists every lock in the registry, with its owner and whether its lease is live or expired. |
+| `make unlock PLAN=<id>` | Human only: removes a plan's locks by hand. A live lock needs `FORCE=1` and the plan id typed in. |
+| `make agent-heartbeat` | Renews the lease of every lock of the current plan (`AI_PLAN_ID`). |
+| `make lock-adopt` | Writes registry locks for plans already `in_progress` on any branch. Never takes another plan's lock. |
+| `make agent-start ISSUE=<n>` | Creates one worktree, branch, plan and set of locks for an issue; rolls everything back on failure. |
+| `make agent-finish PLAN=<id>` | Closes the plan, releases its locks and removes its worktree once the work is merged. |
 
 ### Finding the right rules (context)
 
@@ -63,6 +73,25 @@ Run every command from the repository root. `make help` prints the same list.
 | `make eval` | Runs the full benchmark and prints the scores. |
 | `make eval-gate` | Fails if the score drops below the threshold or any known question gets worse. |
 | `make eval-accept` | Saves the current results as the new baseline. Commit it with a note that says why. |
+| `make eval-agents` | Plans a real-agent A/B run (with vs without our context layers) and prints the maximum spend. Runs agents only with `CONFIRM=1`. |
+
+### Code intelligence (optional, needs CodeGraph)
+
+| Command | What it does |
+|---|---|
+| `make code-index` | Builds the CodeGraph index in `.codegraph/` (not committed). |
+| `make affected` | Lists the files and tests that a change affects. |
+| `make test-affected` | Runs only the tests a change affects. |
+
+### Pull requests and the nightly run
+
+| Command | What it does |
+|---|---|
+| `make check-pr-body BODY=<file>` | Checks a PR body against the template: required sections and footer. |
+| `make review-score FINDINGS=<file>` | Scores one review round and prints the readiness score and a verdict. |
+| `make review-loop-next STATE=<file>` | Prints the next step of the review loop: fix, back to the implementer, ready or stop. |
+| `make review-calibration` | Writes a report of false-positive and missed review findings from reactions on merged PRs. |
+| `make nightly-queue` | Prints which `ready` issues the nightly run picks, in order, and why the rest wait. |
 
 ### Setup (once per clone)
 
@@ -89,6 +118,8 @@ A skill is a step-by-step playbook in `.ai/skills/<name>/SKILL.md`. Agents load 
 | `triage-issues` | a backlog to groom | a proposed `ready` list and order |
 | `tech-debt-audit` | a domain to check | a scored health report and proposed issues |
 | `release` | merged work to ship | a changelog PR and a draft GitHub release |
+| `review-loop` | a PR opened by an agent | review rounds by an independent reviewer until it is ready or needs a human |
+| `nightly-run` | a scheduled, unsupervised run | the queue's issues implemented, reviewed and left for a human to merge |
 
 ### Building blocks (used by the entry points)
 

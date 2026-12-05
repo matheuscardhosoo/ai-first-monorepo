@@ -2,6 +2,7 @@
 domain: "packages/auth"
 depends_on:
   - "packages/common"
+status: "planned"
 ---
 
 # Auth Domain Specification (packages/auth/AGENTS.md)

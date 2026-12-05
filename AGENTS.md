@@ -29,11 +29,18 @@ make install-agents                    # after cloning, or after editing .ai/mcp
 9. Make max 2 fix attempts on a failing test. Then stop, roll back, and ask a human.
 10. Bound output: `cmd 2>&1 | tail -n 50`. Read line ranges for files over 300 lines.
 11. Trace every change to an approved Epic/Spec or `ready` issue.
+12. Every PR adds one line under `## [Unreleased]` in CHANGELOG.md.
+13. Before saying something is fixed, re-run the exact reproduction; check `grep -m1 '^## \[' CHANGELOG.md` and `git log -1` to tell released vs merged vs in progress.
 
 ## Where to look
 - Domain rules: `<domain>/AGENTS.md`. Do not crawl the repo. Find the domain with `make search-context INTENT="..."` or `MAP.md`.
 - SDLC flow, skills table and lock procedure: `docs/sdlc.md`.
 - Skills and conventions: `.ai/skills/` (`CONVENTIONS.md` first; `GITHUB.md` before any `gh` command or push). Cost rules: `.ai/cost-optimization.md`.
+
+## Navigation
+- Rules/conventions for a domain → `search_context` (MCP) or `make search-context INTENT="..."`.
+- Code (where/how/flow/impact) → if `.codegraph/` exists: `codegraph_explore` (MCP) or `codegraph explore "<symbols or question>"`; trust its output, don't re-grep it.
+- Which tests to run for your diff → `make test-affected`.
 
 ## Model tiers
 Frontier tier for skills 01/02/05. Small tier for 03/04/07 and background subagents. Mid tier or higher for unsupervised (nightly) runs. See `.ai/cost-optimization.md`.

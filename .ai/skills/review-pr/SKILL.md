@@ -38,6 +38,30 @@ A PR number/URL, or a local branch. Get the diff: `gh pr diff <n>` or `git diff 
 |---|---|---|---|---|
 | 1 | blocker | packages/x/a.py:42 | ... | ... |
 ```
+
+### Finding fields (SPEC-003 2.2)
+Every row is also a JSON finding with these fields:
+- `id`: stable across rounds, `<file>:<rule>:<short-hash>`. `file`, `line`.
+- `category`: `correctness | security | tests | scope | architecture | reliability | docs`.
+- `severity` (pick by anchor, any one):
+  - `blocker`: breaks an acceptance item, a gate, a locked behavior or a CONVENTIONS rule; security exposure; data loss.
+  - `major`: wrong result on a reachable path; behavior with no test; edit outside `locked_files`.
+  - `minor`: maintainability, naming, missing test for an unlikely edge.
+  - `nit`: style only.
+- `evidence`: what you did, not how sure you feel.
+  - `verified`: you ran a command or test that shows the failure.
+  - `traced`: you cite the code path (file:line) and a concrete input.
+  - `suspected`: pattern match only. A suspected blocker or major is a **question** to the maintainer. It never blocks.
+- `evidence_ref`: the command and its output tail, or the file:line path, or `pattern`.
+- `fix_effort`: `S` (≤ 20 lines, files already locked), `M` (> 20 lines, files already locked), `L` (new files, design or scope change).
+- `summary`, `failure_scenario`, `fix`. `status` (`open | fixed | explained | wont_fix`) is set by the loop in later rounds.
+
+### Coverage list
+Report each item with `checked` and one line of `evidence`: the 8 checklist items above, plus `acceptance re-run` and `full diff read`.
+
+### Posting
+Put the findings as JSON in a `<details>` block under the table; start the review with `🤖 Agent review · round <n>/<max>` when a loop runs it. The JSON is a `ReviewRound` (`round`, `max_rounds`, `coverage`, `change_risk`, `findings`). `make review-score FINDINGS=<file>` turns it into the verdict; no agent does the arithmetic.
+
 For a PR, post it with `gh pr review <n> --comment --body-file <tmp.md>`. Use `--comment` only: agents act with the human's GitHub login, and GitHub rejects approve or request-changes on your own PR. Do not use `--approve`: approval is a human action.
 
 ## Escalate

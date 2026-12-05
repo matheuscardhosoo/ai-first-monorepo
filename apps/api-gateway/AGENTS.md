@@ -4,6 +4,7 @@ depends_on:
   - "packages/auth"
   - "packages/common"
   - "packages/database"
+status: "planned"
 ---
 
 # API Gateway Application Specification (apps/api-gateway/AGENTS.md)

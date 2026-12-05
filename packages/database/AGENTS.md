@@ -2,6 +2,7 @@
 domain: "packages/database"
 depends_on:
   - "packages/common"
+status: "planned"
 ---
 
 # Database Domain Specification (packages/database/AGENTS.md)

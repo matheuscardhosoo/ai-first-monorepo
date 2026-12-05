@@ -20,6 +20,11 @@ step() { # step <label> <command...>
 }
 
 step check-locks make -s check-locks
+# Staged paths locked by another plan in origin's registry: warn only, never block a
+# human commit (SPEC-AIF-12 F6). CI blocks the PR with `make check-locks-diff`.
+if [ -f .ai/scripts/lock_registry.py ]; then
+  python3 .ai/scripts/lock_registry.py staged || true
+fi
 for target in check-agent-docs check-context-budget; do
   if make -n "$target" >/dev/null 2>&1; then
     step "$target" make -s "$target"

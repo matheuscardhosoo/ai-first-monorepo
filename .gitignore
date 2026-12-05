@@ -54,3 +54,6 @@ Thumbs.db
 .ai/cache/
 *.db
 
+
+# Code graph (CodeGraph, built per clone by `make code-index`)
+.codegraph

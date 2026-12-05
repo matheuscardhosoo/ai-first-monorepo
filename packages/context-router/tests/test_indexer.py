@@ -6,6 +6,7 @@ from context_router.indexer import (
     extract_keywords_from_markdown,
     extract_summary,
 )
+from fixture_repo import create_fixture_repo
 
 
 class TestIndexer(unittest.TestCase):
@@ -46,6 +47,29 @@ class TestIndexer(unittest.TestCase):
         md_map = scanner.render_markdown_map(topo_map)
         self.assertIn("Monorepo Context Topology Map", md_map)
         self.assertIn("packages/auth", md_map)
+
+    def test_planned_status_in_index_and_map(self):
+        fixture = create_fixture_repo()
+        try:
+            path = os.path.join(fixture.name, "packages", "database", "AGENTS.md")
+            with open(path, "r", encoding="utf-8") as f:
+                text = f.read()
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('---\nstatus: "planned"\n---\n' + text)
+
+            scanner = RepositoryContextScanner(fixture.name)
+            topo_map = scanner.build_topological_map(scanner.scan())
+            self.assertEqual(topo_map["domains"]["packages/database"]["status"], "planned")
+            self.assertEqual(topo_map["domains"]["packages/auth"]["status"], "active")
+
+            md_map = scanner.render_markdown_map(topo_map)
+            db_row = next(line for line in md_map.splitlines() if line.startswith("| **`packages/database`**"))
+            self.assertIn("(planned — no code yet)", db_row)
+            self.assertEqual(db_row.split(" | ")[4].strip(), "—")
+            auth_row = next(line for line in md_map.splitlines() if line.startswith("| **`packages/auth`**"))
+            self.assertNotIn("planned", auth_row)
+        finally:
+            fixture.cleanup()
 
 
 if __name__ == "__main__":

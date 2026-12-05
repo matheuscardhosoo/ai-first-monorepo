@@ -31,11 +31,12 @@ def search_context(
     repo_root: Optional[str] = None,
     include_session: bool = True,
     session_dir: Optional[str] = None,
+    include_root_governance: bool = False,
 ) -> Dict[str, Any]:
     """
     Search the monorepo context index using hybrid search (semantic + FTS5 BM25).
-    Guarantees always-on root governance, cross-domain dependency resolution, and
-    ephemeral SDLC session state injection.
+    Resolves cross-domain dependencies and injects ephemeral SDLC session state.
+    Root governance is opt-in: agents already load root AGENTS.md as their instructions.
 
     Args:
         intent: Natural language task description (e.g. "Implement auth middleware")
@@ -44,10 +45,11 @@ def search_context(
         repo_root: Optional path to monorepo root (auto-detected if omitted)
         include_session: Whether to track and append active ephemeral session artifacts (plan.md, etc.)
         session_dir: Optional directory containing active session artifacts (defaults to repo root / cwd)
+        include_root_governance: Pin the root AGENTS.md hard rules to the top (default: False)
 
     Returns:
-        Dictionary containing matched chunks, primary recommended domain, root governance,
-        cross-domain dependencies, active session artifacts, and synthesized markdown prompt context.
+        Dictionary containing matched chunks, primary recommended domain, root governance
+        (only when requested), cross-domain dependencies, active session artifacts, and synthesized markdown prompt context.
     """
     root = repo_root or _find_repo_root()
     engine = ContextSearchEngine(repo_root=root)
@@ -61,6 +63,7 @@ def search_context(
         domain_filter=domain_filter,
         include_session=include_session,
         session_dir=session_dir,
+        include_root_governance=include_root_governance,
     )
 
 
@@ -103,6 +106,15 @@ def get_topological_map(repo_root: Optional[str] = None) -> str:
         with open(map_path, "r", encoding="utf-8") as f:
             return f.read()
     return "MAP.md not found. Run index_context first."
+
+
+def list_domains(repo_root: Optional[str] = None) -> List[str]:
+    """Return the sorted domain names that have an AGENTS.md (root excluded)."""
+    root = repo_root or _find_repo_root()
+    engine = ContextSearchEngine(repo_root=root)
+    if not engine.is_indexed():
+        engine.build_index()
+    return engine.list_domains()
 
 
 def get_domain_context(domain: str, repo_root: Optional[str] = None) -> str:
