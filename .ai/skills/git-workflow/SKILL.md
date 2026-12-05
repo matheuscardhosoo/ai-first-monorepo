@@ -16,6 +16,7 @@ Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first.
 - One logical change per commit: a test, then the code that passes it, then a refactor. Each commit must leave the tests green, except a deliberate red test commit inside the same PR.
 - Stage by path: `git add <paths>`. Do not use `git add -A` or `git add .` — they pick up scratch files and secrets.
 - Before each commit: `git diff --cached --stat`. Every path must be in your plan's `locked_files`.
+- `INDEX.json` and `MAP.md` are generated. When you stage an `AGENTS.md`, run `make index-context` and stage both files. They do not need to be in `locked_files`.
 - Message: `<ISSUE-ID>: <imperative summary ≤ 72 chars>`, blank line, then 1–3 lines of why if it is not obvious.
 - Never commit: `.env*`, keys, tokens, `.ai/cache/`, `.codegraph/`, build output, large binaries.
 

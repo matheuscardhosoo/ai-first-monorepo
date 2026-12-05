@@ -34,6 +34,7 @@ Run every command from the repository root. `make help` prints the same list.
 | `make check-boundaries` | Packages never import apps, nobody imports another package's internals, and packages have no import cycles. |
 | `make check-agent-docs` | `CLAUDE.md` and `GEMINI.md` only import `AGENTS.md`, and every skill and agent file has the right header. |
 | `make check-context-budget` | The root `AGENTS.md` is under 5,000 bytes, and each domain `AGENTS.md` is under 2,500 bytes. |
+| `make check-index` | `INDEX.json` and `MAP.md` match the `AGENTS.md` files. If not, run `make index-context` and commit both files. |
 | `make check-docs` | This guide only names real commands and files, and names every command, skill and agent. |
 | `make check-knowledge` | Every lesson in `docs/knowledge/lessons-learned.md` has a date and names the check that enforces it. |
 | `make check-pr-template-sync` | `.github/pull_request_template.md` is an exact copy of `.ai/templates/06-pull-request.md`. |
@@ -59,7 +60,7 @@ Run every command from the repository root. `make help` prints the same list.
 | Command | What it does |
 |---|---|
 | `make search-context INTENT="add a login page"` | Finds the rules that matter for a task, in plain words. |
-| `make index-context` | Rebuilds the search index, `INDEX.json` and `MAP.md` after an `AGENTS.md` changes. The pre-commit hook does this for you. |
+| `make index-context` | Rebuilds the search index, `INDEX.json` and `MAP.md` after an `AGENTS.md` changes. The pre-commit hook does this for you if you ran `make install-hooks`; `make verify` fails if you forget. |
 | `make sync-context` | Updates the index only for the `AGENTS.md` files that changed. |
 | `make watch-context` | Keeps the index up to date while you edit. |
 | `make context DOMAIN=packages/auth` | Prints every file of one domain as one block of text, for pasting into a chat. |

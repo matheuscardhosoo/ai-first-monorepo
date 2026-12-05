@@ -28,6 +28,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 - AIF-30: `review-loop` skill and `make review-loop-next`.
 - AIF-31: `nightly-run` skill and the scheduled-task instruction in `docs/ops/nightly.md`.
 - AIF-32: `make review-calibration`.
+- AIF-33: `make check-index` gate for a stale `INDEX.json` and `MAP.md` (#56).
 
 ### Changed
 - AIF-02: Quality gates fail on error; `make verify` runs every gate (#17).

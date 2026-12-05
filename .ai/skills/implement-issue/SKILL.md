@@ -55,7 +55,7 @@ Rules:
 Run every acceptance command from the issue. Then run `make verify`. Every item must pass. Do not weaken a test, a threshold or an assertion to pass.
 
 ## 7. Self-review
-1. `git diff master --stat` — every file must be in `locked_files` and in scope.
+1. `git diff master --stat` — every file must be in `locked_files` and in scope, except `INDEX.json` and `MAP.md` (see git-workflow → Commit).
 2. Load `review-pr` and run its checklist on your own diff.
 3. For a `size:L` issue, or a change to security, auth, data model or a public contract: load `review-panel` with `mode: code` and fix the blockers.
 4. If the run uses the review loop (nightly, or the human asks), load `review-loop` instead of items 2–3. Item 1 still applies.
