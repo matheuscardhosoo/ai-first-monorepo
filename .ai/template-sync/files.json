@@ -54,6 +54,7 @@
       ".ai/skills/test-validation/SKILL.md",
       ".ai/skills/triage-issues/SKILL.md",
       ".ai/skills/write-issue/SKILL.md",
+      ".ai/template-sync/evals-shared.json",
       ".ai/template-sync/files.json",
       ".ai/templates/01-epic-intent.md",
       ".ai/templates/02-system-design-spec.md",
@@ -154,6 +155,7 @@
       "packages/common/tests/test_sync_mcp_configs.py",
       "packages/common/tests/test_template_history.py",
       "packages/common/tests/test_template_map.py",
+      "packages/common/tests/test_template_rewrite.py",
       "packages/context-router/AGENTS.md",
       "packages/context-router/README.md",
       "packages/context-router/context_router/__init__.py",
@@ -193,6 +195,7 @@
       "docs/knowledge/lessons-learned.md",
       "docs/ops/nightly.md",
       "docs/ops/repository.md",
+      "packages/agent-evals/datasets-product.json",
       "packages/agent-evals/expected.json"
     ],
     "example": [
@@ -215,6 +218,7 @@
     "CHANGELOG.md",
     "INDEX.json",
     "MAP.md",
+    "packages/agent-evals/datasets-product.json",
     "packages/agent-evals/expected.json"
   ]
 }

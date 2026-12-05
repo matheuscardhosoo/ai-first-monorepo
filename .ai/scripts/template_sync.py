@@ -539,3 +539,70 @@ def rewrite_identity(text: str, pairs: Sequence[RewritePair], starter: bool = Fa
     for pair in pairs:
         text = _rewrite_pair(text, pair.old, pair.new, starter)
     return text
+
+
+# --------------------------------------------------------------------------- shared eval questions
+
+SHARED_QUESTIONS_MIN = 2
+_QUESTION_KEYS = ("item_id", "intent", "expected_domain", "acceptable_domains", "category", "description")
+
+
+class Question(TypedDict):
+    item_id: str
+    intent: str
+    expected_domain: Optional[str]
+    acceptable_domains: List[str]
+    category: str
+    description: str
+
+
+def parse_questions(data: object) -> List[Question]:
+    """Validate a decoded eval question file (a list of question objects). Raise ValueError listing every problem."""
+    if not isinstance(data, list):
+        raise ValueError("the question file must hold a JSON list of question objects")
+    problems: List[str] = []
+    questions: List[Question] = []
+    for index, item in enumerate(data):
+        where = f"question {index}"
+        if not isinstance(item, dict) or set(item) != set(_QUESTION_KEYS):
+            problems.append(f"{where}: must be an object with exactly the keys " + ", ".join(_QUESTION_KEYS))
+            continue
+        domain = item["expected_domain"]
+        acceptable = item["acceptable_domains"]
+        if not all(isinstance(item[k], str) and item[k] for k in ("item_id", "intent", "category", "description")):
+            problems.append(f"{where}: item_id, intent, category and description must be non-empty strings")
+        elif domain is not None and not isinstance(domain, str):
+            problems.append(f"{where}: expected_domain must be a string or null")
+        elif not isinstance(acceptable, list) or not all(isinstance(d, str) for d in acceptable):
+            problems.append(f"{where}: acceptable_domains must be a list of strings")
+        else:
+            questions.append(Question(
+                item_id=item["item_id"], intent=item["intent"], expected_domain=domain,
+                acceptable_domains=list(acceptable), category=item["category"], description=item["description"],
+            ))
+    if problems:
+        raise ValueError("; ".join(problems))
+    return questions
+
+
+def shared_packages(file_map: FileMap, paths: Iterable[str]) -> List[str]:
+    """The packages whose rules file `packages/<name>/AGENTS.md` is in the shared group."""
+    found = set()
+    for path in paths:
+        parts = path.split("/")
+        if len(parts) == 3 and parts[0] == "packages" and parts[2] == "AGENTS.md":
+            if resolve_path(path, file_map).group == "shared":
+                found.add(f"packages/{parts[1]}")
+    return sorted(found)
+
+
+def shared_question_gaps(
+    questions: Sequence[Mapping[str, object]], packages: Sequence[str], minimum: int = SHARED_QUESTIONS_MIN
+) -> List[Tuple[str, int]]:
+    """Each shared package with fewer than `minimum` questions whose expected domain it is, with its count."""
+    counts = {package: 0 for package in packages}
+    for question in questions:
+        domain = question.get("expected_domain")
+        if isinstance(domain, str) and domain in counts:
+            counts[domain] += 1
+    return [(package, count) for package, count in sorted(counts.items()) if count < minimum]

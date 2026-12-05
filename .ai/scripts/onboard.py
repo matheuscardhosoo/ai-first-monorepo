@@ -46,6 +46,8 @@ def _reset_text(path: str, project: template_sync.Project) -> Optional[str]:
     the finish steps (`make index-context`, `make eval-accept`) refresh them."""
     if path == "CHANGELOG.md":
         return template_sync.changelog_start(project["identity"]["repository"], project["version"])
+    if path == "packages/agent-evals/datasets-product.json":
+        return "[]\n"
     return None
 
 

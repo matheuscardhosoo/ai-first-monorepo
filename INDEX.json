@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "generated_at": "2026-12-04T19:37:21Z",
+  "generated_at": "2026-12-05T13:35:06Z",
   "total_domains": 8,
   "domains": {
     "root": {
@@ -128,6 +128,7 @@
       "title": "Agent Evaluations Domain Specification (packages/agent-evals/AGENTS.md)",
       "summary": "This document is the localized context artifact for the @monorepo/agent-evals package. All agents working within packages/agent-evals must adhere to these domain rules and boundaries.",
       "keywords": [
+        ".ai/template-sync/evals-shared.json",
         "@monorepo/agent-evals",
         "AGENTS.md",
         "Accuracy",
@@ -140,17 +141,19 @@
         "Zero Production Coupling:",
         "apps/*",
         "code",
-        "datasets",
+        "datasets-product.json",
         "expected.json",
+        "make check-template",
         "make eval-accept",
-        "packages/agent-evals"
+        "packages/agent-evals",
+        "questions"
       ],
       "sections": [
         "Overview & Architecture",
         "1. Domain Responsibility",
         "2. Invariants & Governance"
       ],
-      "estimated_tokens": 460
+      "estimated_tokens": 505
     },
     "packages/auth": {
       "domain": "packages/auth",

@@ -95,7 +95,7 @@ locked_files:
 ## 4. Steps
 - [x] **Step 1:** `rewrite_identity(text, pairs)` — verify: `python3 -m pytest packages/common/tests/test_template_rewrite.py -q`
 - [x] **Step 2:** rewrite step of the onboarding plan; CHANGELOG reset with "Started from template <version>"
-- [ ] **Step 3:** split eval questions; `datasets.py` reads both; reset product file; check-template min 2 shared — verify: `make eval-gate`
+- [x] **Step 3:** split eval questions; `datasets.py` reads both; reset product file; check-template min 2 shared — verify: `make eval-gate`
 - [ ] **Step 4:** finish with `make index-context`, `make eval-accept`, `make verify`; print host steps
 - [ ] **Step 5:** copy test: `make onboard` with all 4 values, exit 0, no question
 - [ ] **Step 6:** rewrite `docs/guide/new-project.md` (< 80 lines), README, CHANGELOG line
