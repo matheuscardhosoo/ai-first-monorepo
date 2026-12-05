@@ -48,7 +48,7 @@ HINTS = {
 FINISH_STEPS = (["make", "index-context"], ["make", "eval-accept"], ["make", "verify"])
 HOST_STEPS = """\
 Next: the host steps. Only a human does these; agents are told never to.
-1. Create the repository {repository} on your code host and push `master`.
+1. Push `master` to {repository} on your code host.
 2. Create the labels. `ready` is the most important one: a human adds it, then an agent may start.
      gh label create ready --color 0E8A16 --description "Human approved: an agent may start"
      gh label create ai-first --color 5319E7

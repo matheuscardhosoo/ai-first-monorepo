@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-40-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/68"
 epic_id: "EPIC-004"
 spec_id: "SPEC-004"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-worker-aif-40"
 created_at: "2026-12-06T00:30:00Z"
-last_checkpoint: "2026-12-06T00:30:00Z"
+last_checkpoint: "2026-12-06T02:40:00Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -115,3 +115,5 @@ git checkout origin/master -- <locked paths>
 
 ## Run journal
 - 2026-12-06T00:30Z · implement-issue · plan · branch aif-40-identity from origin/master in this worktree. · next: tests for rewrite_identity
+- 2026-12-06T02:30Z · implement-issue · steps 1–6 · Red then green per step: rewrite tests (import error → 16 passed), plan/changelog (2 failed → passed), finish steps (5 failed → passed), copy test (failed on missing origin, dropped symlink, lost exec bit, 2 context-router tests reading packages/auth → 19 passed). Added test_indexer.py and reference.md to the locks with reasons. · next: proofs, PR
+- 2026-12-06T02:40Z · implement-issue · finish · Onboarded copy with invoice-hub/acme/INV: exit 0, no prompt, grep empty, template.version v0.0.0; check-template exit 2 with 1 common question; new tests fail on origin/master code; make verify exit 0. One PR, not split: the copy test needs every step to be green. · next: human review
