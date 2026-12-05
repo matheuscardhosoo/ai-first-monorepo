@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-42-01"
 issue: "https://github.com/matheuscardhosoo/ai-first-monorepo/issues/70"
 epic_id: "EPIC-004"
 spec_id: "SPEC-004"
-status: "in_progress" # pending | in_progress | completed | failed | rolled_back
+status: "completed" # pending | in_progress | completed | failed | rolled_back
 agent_id: "claude-opus-worker-aif-42"
 created_at: "2026-12-06T04:00:00Z"
-last_checkpoint: "2026-12-06T04:00:00Z"
+last_checkpoint: "2026-12-06T05:00:00Z"
 resume_count: 0
 fix_attempts: 0
 locked_files:
@@ -97,3 +97,4 @@ git checkout origin/master -- <locked paths>
 
 ## Run journal
 - 2026-12-06T04:00Z · implement-issue · plan · branch aif-42-template-pr from origin/master (AIF-41 merged as #78). · next: release-notes and body tests
+- 2026-12-06T05:00Z · implement-issue · steps 1–6 · Against origin/master code the new tests fail (proposal 13 failed, check-pr-body 4 failed, plan 1 failed); the nightly-queue case passes before and after (the queue reads issues only: a regression guard). After: 95 passed. make verify failed once on check-template (fixture names EPIC-002/SPEC-002 are real template history ids); fix 1 renamed them; make verify exit 0. · next: PR, human cuts v0.1.0
