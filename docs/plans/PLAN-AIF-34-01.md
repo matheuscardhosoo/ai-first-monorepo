@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-34-01"
 issue: "#57"
 epic_id: "" # optional: EPIC-[000]
 spec_id: "" # optional: SPEC-[000]
-status: "in_progress"
+status: "completed"
 agent_id: "claude-opus-5-5-local-aif-34"
 created_at: "2026-12-05T11:21:06Z"
-last_checkpoint: "" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
+last_checkpoint: "2026-12-05T11:40:00Z" # UTC ISO time of the last checkpoint; set after every commit (nightly-run)
 resume_count: 0 # times a later run resumed this plan; max 3, then NEEDS-HUMAN
 fix_attempts: 0 # fix attempts for the current failure; circuit breaker at 2
 locked_files:
@@ -79,10 +79,10 @@ make clean
 
 ## Checkpoint
 <!-- Rewritten after every commit (nightly-run → Checkpoint protocol). A resumed run starts here. -->
-- Last finished step:
-- Next step:
-- Open failure and hypothesis:
-- Open questions (posted on the issue):
+- Last finished step: Step 4
+- Next step: open the PR
+- Open failure and hypothesis: none
+- Open questions (posted on the issue): none
 
 ## Review rounds
 <!-- Filled by the review-loop skill. One line per round; a resumed run reads it and continues. -->
@@ -91,3 +91,7 @@ make clean
 
 ## Run journal
 - [timestamp] · [skill] · [step] · [what was done / failure + hypothesis] · next: [...]
+- 2026-12-05T11:21Z · implement-issue · start · agent-start blocked by stale PLAN-AIF-33-01 locks (PR #56 merged); human approved make lock-release PLAN=PLAN-AIF-33-01 · next: plan
+- 2026-12-05T11:30Z · implement-issue · plan · removed non-file paths that agent-start parsed from the issue (AGENTS.md, nested/wt, .claude/worktrees*); added CHANGELOG.md; re-took 8 locks · next: step 1
+- 2026-12-05T11:35Z · implement-issue · steps 1-4 · 2 new tests red then green; mutation (helper returns False) fails both; engine, watcher and check-index use the scanner rule · next: acceptance
+- 2026-12-05T11:40Z · implement-issue · acceptance · probe in .claude/worktrees/probe: MAP.md unchanged, INDEX.json only generated_at, make check-index exit 0 · next: make verify, PR

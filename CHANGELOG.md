@@ -38,3 +38,4 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 - AIF-18: `make verify` runs the `packages/common` tests (#21).
 - AIF-19: The boundary check ignores path strings in `packages/common` (#23).
 - AIF-20: context-router tests run against a fixture repo (#22).
+- AIF-34: `make index-context` and the watcher skip `AGENTS.md` files in nested checkouts and `.claude/worktrees/`.
