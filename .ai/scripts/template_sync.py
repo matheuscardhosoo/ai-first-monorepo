@@ -378,28 +378,63 @@ def validate_answers(raw: Mapping[str, Optional[str]]) -> Answers:
     )
 
 
+PROJECT_PATH = ".ai/template-sync/project.json"
+
+
 @dataclass
 class OnboardingPlan:
     delete: List[str] = field(default_factory=list)
-    rewrite: List[str] = field(default_factory=list)  # identity rewrite; filled by a later slice
+    rewrite: List[str] = field(default_factory=list)  # shared and starter files whose identity changes
     reset: List[str] = field(default_factory=list)
+    rewritten: Dict[str, str] = field(default_factory=dict)  # path -> new text, for each path in `rewrite`
 
 
-def plan_onboarding(file_map: FileMap, paths: Sequence[str], answers: Answers) -> OnboardingPlan:
+def plan_onboarding(
+    file_map: FileMap,
+    paths: Sequence[str],
+    answers: Answers,
+    texts: Optional[Mapping[str, str]] = None,
+    template: Optional[Identity] = None,
+) -> OnboardingPlan:
     """Plan onboarding from the map: delete `example` files and `history` files except the
-    README.md at the root of a history folder; reset the present `reset_on_onboard` files.
-    Unmapped and tied paths are kept. `answers` will drive the identity rewrite (empty here)."""
-    del answers  # the identity rewrite is not part of this slice
+    README.md at the root of a history folder; reset the present `reset_on_onboard` files;
+    rewrite the identity in `shared` and `starter` text files (`texts`: path -> text, read by the
+    caller; binary files are left out) from `template` to the answers. Name and description change
+    in starter files only. project.json is written whole, so it is not rewritten. Unmapped and tied
+    paths are kept."""
     plan = OnboardingPlan()
     present = set(paths)
+    reset = set(file_map["reset_on_onboard"])
+    pairs = [RewritePair(old=template, new=identity_of(answers))] if template is not None else []
     for path in sorted(present):
         res = resolve_path(path, file_map)
         if res.group == "example":
             plan.delete.append(path)
         elif res.group == "history" and path != f"{res.entry}README.md":
             plan.delete.append(path)
-    plan.reset = sorted(p for p in file_map["reset_on_onboard"] if p in present)
+        elif res.group in ("shared", "starter") and path not in reset and path != PROJECT_PATH:
+            text = (texts or {}).get(path)
+            if text is None or not pairs:
+                continue
+            new_text = rewrite_identity(text, pairs, starter=res.group == "starter")
+            if new_text != text:
+                plan.rewrite.append(path)
+                plan.rewritten[path] = new_text
+    plan.reset = sorted(p for p in reset if p in present)
     return plan
+
+
+def changelog_start(template_repository: str, template_version: str) -> str:
+    """The start state of CHANGELOG.md after onboarding: an empty `## [Unreleased]` section and the
+    template release the product started from."""
+    return (
+        "# Changelog\n\n"
+        "All notable changes to this repo are listed here. "
+        "Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). "
+        "Every PR adds one line under `## [Unreleased]`.\n\n"
+        f"Started from template {template_repository} {template_version}.\n\n"
+        "## [Unreleased]\n"
+    )
 
 
 def onboarded_project(project: Project, answers: Answers) -> Project:

@@ -103,6 +103,30 @@ class PlanOnboardingTest(unittest.TestCase):
         self.assertEqual(plan.reset, [])
 
 
+    def test_rewrite_lists_changed_shared_and_starter_text_files(self) -> None:  # @B-004-6
+        template = template_sync.Identity(
+            name="tmpl", repository="someone/tmpl", description="The template.", issue_prefix="TPL"
+        )
+        texts = {
+            "Makefile": "# see TPL-NN and https://github.com/someone/tmpl/issues\n",
+            "AGENTS.md": "# tmpl\n\nThe template.\n",
+            "docs/plans/README.md": "# no identity here\n",
+            "CHANGELOG.md": "- TPL-1: reset, not rewritten\n",
+            "packages/auth/a.py": "# TPL-NN deleted, not rewritten\n",
+        }
+        plan = template_sync.plan_onboarding(self.file_map, list(texts), self.answers, texts=texts, template=template)
+        self.assertEqual(plan.rewrite, ["AGENTS.md", "Makefile"])
+        self.assertEqual(plan.rewritten["Makefile"], "# see XYZ-NN and https://github.com/acme/invoice-hub/issues\n")
+        self.assertEqual(plan.rewritten["AGENTS.md"], "# invoice-hub\n\nInvoices.\n")
+
+
+class ChangelogStartTest(unittest.TestCase):
+    def test_start_changelog_has_an_empty_unreleased_section_and_the_template_version(self) -> None:
+        text = template_sync.changelog_start("someone/tmpl", "v1.2.3")
+        self.assertIn("Started from template someone/tmpl v1.2.3.", text)
+        self.assertTrue(text.rstrip().endswith("## [Unreleased]"), text)
+
+
 class ValidateAnswersTest(unittest.TestCase):
     def good(self) -> Dict[str, Optional[str]]:
         return {"name": "invoice-hub", "owner": "acme", "description": "Invoices.", "prefix": "XYZ"}
