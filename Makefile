@@ -245,5 +245,7 @@ test-affected: ## Run only the Python test files the branch diff can reach (usag
 	python3 -m pytest -q $$files
 
 .PHONY: cycles
-cycles: ## Fail on circular imports found by the code graph (skips without codegraph)
-	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); else codegraph cycles; fi
+cycles: ## Fail on circular imports found by the code graph (skips without codegraph or without a .codegraph/ index)
+	@if ! command -v codegraph >/dev/null 2>&1; then $(CODEGRAPH_SKIP); \
+	elif [ ! -d .codegraph ]; then echo "SKIP: no .codegraph/ index — run make code-index (see docs/code-intelligence.md)"; \
+	else codegraph cycles; fi

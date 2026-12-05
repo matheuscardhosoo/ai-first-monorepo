@@ -37,7 +37,7 @@ This prints a `claude mcp add --scope local ...` command and JSON for Cursor, Ge
 |---|---|
 | `make affected [BASE=origin/master]` | Lists the files the branch diff can reach (`codegraph affected --stdin --quiet`). |
 | `make test-affected [BASE=origin/master]` | Runs `pytest` on the affected `test_*.py` / `*_test.py` files only. |
-| `make cycles` | Fails on circular imports. Part of `make verify`. |
+| `make cycles` | Fails on circular imports. Part of `make verify`. Skips until `make code-index` has built `.codegraph/`. |
 | `codegraph status` | Shows what is indexed. |
 | `codegraph explore "<question>"` | Returns line-numbered source for the symbols involved. Trust it; do not re-grep. |
 | `codegraph impact <symbol>` / `codegraph callers <symbol>` | Shows who depends on a symbol. |
