@@ -10,6 +10,11 @@ The file-map slice holds:
 The history-id slice adds:
 - the history id set, read from the file names of the history group;
 - citations of those ids, of `<PREFIX>-<digits>`, and of the prefix in any other form, per line.
+
+The onboarding slice adds:
+- answer validation (name, owner, description, prefix);
+- the onboarding plan: files to delete, rewrite and reset;
+- the product project.json written by onboarding.
 """
 
 import re
@@ -324,3 +329,90 @@ def find_citations(text: str, ids: AbstractSet[str], prefix: str) -> List[Citati
             assert form is not None
             found.append(Citation(line=number, text=form.group(0), kind="prefix_form"))
     return found
+
+
+# --------------------------------------------------------------------------- onboarding
+
+ANSWER_FIELDS: Tuple[str, ...] = ("name", "owner", "description", "prefix")
+
+
+class OnboardingError(ValueError):
+    """The onboarding answers are missing or invalid. The message lists every problem."""
+
+
+class Answers(TypedDict):
+    name: str
+    owner: str
+    description: str
+    prefix: str
+
+
+def _description_ok(value: str) -> bool:
+    return len(value) <= DESCRIPTION_MAX and "`" not in value and "\n" not in value and "\r" not in value
+
+
+def validate_answers(raw: Mapping[str, Optional[str]]) -> Answers:
+    """Validate the onboarding answers with the identity regexes. A missing or blank value gives
+    "<field> is required". Raise OnboardingError listing every problem."""
+    problems: List[str] = []
+    values: Dict[str, str] = {}
+    for name in ANSWER_FIELDS:
+        value = raw.get(name)
+        if value is None or not value.strip():
+            problems.append(f"{name} is required")
+            continue
+        values[name] = value.strip()
+    checks = (
+        ("name", lambda v: bool(NAME_RE.match(v)) and bool(REPO_NAME_RE.match(v)), "must match " + NAME_RE.pattern),
+        ("owner", lambda v: bool(OWNER_RE.match(v)), "must match " + OWNER_RE.pattern),
+        ("description", _description_ok, f"must be 1 line, 1-{DESCRIPTION_MAX} chars, no backtick"),
+        ("prefix", lambda v: bool(PREFIX_RE.match(v)), "must match " + PREFIX_RE.pattern),
+    )
+    for name, ok, rule in checks:
+        if name in values and not ok(values[name]):
+            problems.append(f"{name}: {rule}")
+    if problems:
+        raise OnboardingError("; ".join(problems))
+    return Answers(
+        name=values["name"], owner=values["owner"], description=values["description"], prefix=values["prefix"]
+    )
+
+
+@dataclass
+class OnboardingPlan:
+    delete: List[str] = field(default_factory=list)
+    rewrite: List[str] = field(default_factory=list)  # identity rewrite; filled by a later slice
+    reset: List[str] = field(default_factory=list)
+
+
+def plan_onboarding(file_map: FileMap, paths: Sequence[str], answers: Answers) -> OnboardingPlan:
+    """Plan onboarding from the map: delete `example` files and `history` files except the
+    README.md at the root of a history folder; reset the present `reset_on_onboard` files.
+    Unmapped and tied paths are kept. `answers` will drive the identity rewrite (empty here)."""
+    del answers  # the identity rewrite is not part of this slice
+    plan = OnboardingPlan()
+    present = set(paths)
+    for path in sorted(present):
+        res = resolve_path(path, file_map)
+        if res.group == "example":
+            plan.delete.append(path)
+        elif res.group == "history" and path != f"{res.entry}README.md":
+            plan.delete.append(path)
+    plan.reset = sorted(p for p in file_map["reset_on_onboard"] if p in present)
+    return plan
+
+
+def onboarded_project(project: Project, answers: Answers) -> Project:
+    """The product project.json: the new identity, and `template` set from the template identity
+    and `version`. A project.json with `template` set marks the repository as onboarded."""
+    return Project(
+        schema=1,
+        identity=Identity(
+            name=answers["name"],
+            repository=f"{answers['owner']}/{answers['name']}",
+            description=answers["description"],
+            issue_prefix=answers["prefix"],
+        ),
+        version=project["version"],
+        template=TemplateOrigin(repository=project["identity"]["repository"], version=project["version"]),
+    )
