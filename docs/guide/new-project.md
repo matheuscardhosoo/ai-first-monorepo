@@ -5,7 +5,7 @@ nav_order: 4
 
 # Use it for a new project
 
-This page takes you from an empty folder to your first approved idea. Plan about 1 hour.
+This page takes you from the template to your first approved idea. Plan about 20 minutes.
 
 ## What you need
 
@@ -15,87 +15,48 @@ This page takes you from an empty folder to your first approved idea. Plan about
 - For the full gate locally: `ruff`, `mypy` and `pytest` (`python3 -m pip install ruff mypy pytest`).
 - Node.js, Go or Rust only if your own domains use them.
 
-## Step 1: copy the repository
+## Step 1: create your repository from the template
 
-Start a new history, so your project does not carry this one's commits.
+On the template's GitHub page, click **Use this template**, then **Create a new repository**. Clone your new repository.
+
+## Step 2: run `make onboard`
+
+Run it once, at the root of your clean clone. Give it 4 values: the product name, the code-host owner, a 1-line description and the issue prefix.
 
 ```bash
-git clone --depth 1 https://github.com/matheuscardhosoo/ai-first-monorepo.git my-project
-cd my-project
-rm -rf .git
-git init -b master
+make onboard NAME=invoice-hub OWNER=acme DESCRIPTION="Invoices for small shops." PREFIX=INV PREVIEW=1
+make onboard NAME=invoice-hub OWNER=acme DESCRIPTION="Invoices for small shops." PREFIX=INV
 ```
 
-## Step 2: decide what to keep
+The first command prints the plan and changes nothing. The second one applies it:
 
-The repository has two kinds of content. **Keep the machinery. Replace the examples.**
+1. It deletes the example domains and the template's history (epics, specs, plans, evals, RCAs, ADRs, backlog). Each history folder keeps its `README.md`.
+2. It writes your identity into the shared and starter files: links, the site config, and examples such as `INV-NN`. Links pinned to a template release (`/blob/v<version>/`) stay.
+3. It resets `CHANGELOG.md` (it records the template version you started from) and the product eval questions.
+4. It records your identity and the template version in `.ai/template-sync/project.json`.
+5. It runs `make index-context`, `make eval-accept` and `make verify`, and stops on the first failure.
 
-| Keep (the machinery) | Replace or empty (this project's own content) |
-|---|---|
-| `Makefile`, `.githooks/`, `.github/workflows/` | `apps/web`, `apps/api-gateway` (example apps, rules only) |
-| `.ai/` (skills, templates, scripts, MCP list) | `packages/auth`, `packages/database` (example packages, rules only) |
-| `.claude/`, `.cursor/`, `.gemini/` | `docs/epics/*`, `docs/specs/*`, `docs/plans/*` (keep each `README.md`) |
-| `packages/common`, `packages/context-router`, `packages/agent-evals` | `docs/backlog/`, `docs/evals/EVAL-*`, `docs/rca/INC-*` |
-| `docs/sdlc.md`, `docs/guide/`, `docs/adr/0001-…`, `docs/adr/0002-…` | the lessons under "Anti-Patterns" in `docs/knowledge/lessons-learned.md`, if they do not fit you |
+On a terminal, it asks for a missing value. Without a terminal, a missing value stops it. A second run changes nothing. To undo a run before you commit, run `git restore . && git clean -fd`.
 
-```bash
-rm -rf apps/web apps/api-gateway packages/auth packages/database docs/backlog
-find docs/epics docs/specs docs/plans docs/evals docs/rca -type f ! -name README.md -delete
-```
-
-## Step 3: describe your project
-
-1. **Edit the first paragraph of `AGENTS.md`.** Say what the product is and which languages you use. Keep the hard rules. Keep the file under 5,000 bytes.
-2. **Create your domains.** One folder per deployable thing in `apps/`, one per shared piece in `packages/`. Each one gets:
-   - a manifest (`package.json`, `pyproject.toml`, `go.mod` or `Cargo.toml`), so `make test` finds it;
-   - an `AGENTS.md` of max 2,500 bytes: what the domain does, its public contract, what it may depend on, and its local rules. Copy the style of `packages/context-router/AGENTS.md`.
-3. **Edit the guide.** Change the repository name in `docs/_config.yml` and the GitHub links in `docs/index.md`, `docs/guide/` and the root `README.md`. Then replace the "Known gaps" items in `docs/guide/review-checklist.md` with your own.
-
-   Run `make check-docs`. It lists every remaining broken link with its file and line, so you can fix them until it passes.
-
-## Step 4: teach the search tool your domains
-
-The evals ask the search tool fixed questions with known answers. The current questions are about the example domains, so they fail after step 2.
-
-1. Edit `packages/agent-evals/agent_evals/datasets.py`. Write at least 2 questions per domain, in the words a teammate would use ("add a refund endpoint", not "payments/api.py").
-2. Rebuild the index and record the new baseline:
+Then commit the result and switch on the local tools:
 
 ```bash
-make index-context
-make eval
-make eval-accept
-```
-
-Commit the new `packages/agent-evals/expected.json` with one sentence that says why the baseline changed.
-
-## Step 5: switch everything on
-
-```bash
+git add -A && git commit -m "chore: onboard from the template"
 make install-hooks     # turn on the pre-commit check
 make install-agents    # write the MCP config for Claude Code, Cursor and Gemini
-make verify            # every check must pass before your first commit
-git add -A && git commit -m "chore: start from the AI-first template"
 ```
 
-## Step 6: set up GitHub
+## Step 3: do the host steps
 
-These are human-only steps. Agents are told never to do them.
+`make onboard` ends with these steps. They are human-only: agents are told never to do them.
 
-1. Create the repository and push `master`.
-2. Create the labels. The `ready` label is the most important one:
-   ```bash
-   gh label create ready --color 0E8A16 --description "Human approved: an agent may start"
-   gh label create ai-first --color 5319E7
-   gh label create bug --color D73A4A --force
-   gh label create size:S --color C2E0C6
-   gh label create size:M --color FEF2C0
-   gh label create size:L --color F9D0C4
-   ```
-3. Protect `master`: require a pull request, and require the "Build & Test" check to pass.
-4. Choose a merge style (squash or rebase), and tell the agents in `.ai/skills/GITHUB.md` → Repository facts.
+1. Push `master`.
+2. Create the labels. `ready` is the most important one: a human adds it, then an agent may start. `make onboard` prints the `gh label create` commands.
+3. Turn on branch protection for `master`: require a pull request and the "Build & Test" check.
+4. Choose a merge style (squash or rebase), and write it in `docs/ops/repository.md`.
 5. Optional: publish this guide. Go to Settings → Pages, choose "Deploy from a branch", then `master` and `/docs`.
 
-## Step 7: bring your first idea
+## Step 4: bring your first idea
 
 Open your agent at the repository root and say, for example:
 
@@ -103,10 +64,12 @@ Open your agent at the repository root and say, for example:
 
 Then follow the road on [Life of a change](lifecycle.md). Your first two decisions are the Product Owner gate and the Architect gate.
 
+When you add a domain, give it a manifest, an `AGENTS.md` of max 2,500 bytes, and at least 2 eval questions in `packages/agent-evals/datasets-product.json`. Then run `make index-context` and `make eval-accept`.
+
 ## Tips for the first weeks
 
 - **Start small.** Do 2 or 3 trivial issues first, so you see the whole road end to end in 1 hour.
 - **Read the run journals.** They show where agents hesitate. That is where your rules are unclear.
-- **Grow the rules from real mistakes.** When an agent gets something wrong twice, add a line to the domain's `AGENTS.md` or a lesson, not a long essay.
+- **Grow the rules from real mistakes.** When an agent gets something wrong twice, add a line to the domain's `AGENTS.md` or a lesson.
 - **Keep the root `AGENTS.md` small.** Move detail into domain files, skills or `docs/`.
 - **Run an audit after a month.** `tech-debt-audit` on your busiest domain shows what drifted.

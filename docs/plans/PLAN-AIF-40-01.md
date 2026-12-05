@@ -102,7 +102,7 @@ locked_files:
 - [x] **Step 3:** split eval questions; `datasets.py` reads both; reset product file; check-template min 2 shared — verify: `make eval-gate`
 - [x] **Step 4:** finish with `make index-context`, `make eval-accept`, `make verify`; print host steps
 - [x] **Step 5:** copy test: `make onboard` with all 4 values, exit 0, no question
-- [ ] **Step 6:** rewrite `docs/guide/new-project.md` (< 80 lines), README, CHANGELOG line
+- [x] **Step 6:** rewrite `docs/guide/new-project.md` (< 80 lines), README, CHANGELOG line
 
 ## 5. Rollback
 ```bash

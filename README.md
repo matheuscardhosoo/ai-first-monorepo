@@ -127,13 +127,10 @@ The full list, with one line per command, is in the [reference page](docs/guide/
 
 The short version (the [step-by-step guide](docs/guide/new-project.md) explains each step):
 
-1. **Copy it.** Clone it into a new folder and start a fresh git history.
-2. **Clear the history of this project.** Delete `docs/backlog`. Empty `docs/epics`, `docs/specs`, `docs/plans`, `docs/evals` and `docs/rca`, but keep their `README.md` files. Then remove the guide's links to the deleted files (`make check-docs` lists them).
-3. **Replace the example domains.** Delete `apps/web`, `apps/api-gateway`, `packages/auth` and `packages/database`. Add your own, each with a short `AGENTS.md`.
-4. **Teach the search tool your domains.** Edit the test questions in `packages/agent-evals/agent_evals/datasets.py`, then run `make eval-accept`.
-5. **Switch it on.** Run `make install-hooks`, `make install-agents`, `make index-context` and `make verify`.
-6. **Set up GitHub.** Create the `ready` label. Protect `master` so that the CI check must pass.
-7. **Bring your first idea.** Ask your agent to run the `product-pipeline` skill on it.
+1. **Create your repository.** Click **Use this template** on GitHub, then clone your new repository.
+2. **Run `make onboard`.** Give it your product name, owner, description and issue prefix. It deletes the example domains and the template history, writes your identity, and ends with a green `make verify`.
+3. **Do the host steps.** Push `master`, create the `ready` label, and protect `master` so that the CI check must pass. `make onboard` prints the commands.
+4. **Bring your first idea.** Ask your agent to run the `product-pipeline` skill on it.
 
 ## Reviewing this repository
 

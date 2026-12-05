@@ -5,6 +5,7 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Added
+- AIF-40: `make onboard` writes the product identity into shared and starter files, splits eval questions into shared and product files, and ends with `make index-context`, `make eval-accept` and a green `make verify`.
 - AIF-39: `make onboard` deletes the example domains and template history after a preview, and refuses a dirty tree, missing answers and a second run (#67).
 - AIF-38 (part 2): `make check-template` fails when a shared or kept starter file cites a template history id or holds the issue prefix in another form than `<PREFIX>-NN`; docs and packages cite none (#66).
 - AIF-38 (part 1): Shared `.ai/` scripts, skills, hooks and Makefile cite no template history id, and `nightly-queue.py` reads the issue prefix from `project.json` (#66).
