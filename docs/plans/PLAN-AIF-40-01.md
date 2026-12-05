@@ -55,6 +55,9 @@ locked_files:
   - path: "CHANGELOG.md"
     mode: "exclusive"
     acquired_at: "2026-12-06T00:30:00Z"
+  - path: "packages/context-router/tests/test_indexer.py"
+    mode: "exclusive"
+    acquired_at: "2026-12-06T01:40:00Z"
   - path: "docs/plans/PLAN-AIF-40-01.md"
     mode: "exclusive"
     acquired_at: "2026-12-06T00:30:00Z"
@@ -78,6 +81,7 @@ locked_files:
 | `packages/agent-evals/agent_evals/datasets.py`, `tests/test_evals.py`, `AGENTS.md` | exclusive | read both files; dataset-size test per repository kind (scope 3) |
 | `packages/common/tests/test_template_rewrite.py`, `test_onboard.py`, `test_template_map.py` | exclusive | tests |
 | `docs/guide/new-project.md`, `README.md`, `CHANGELOG.md` | exclusive | scope 6 |
+| `packages/context-router/tests/test_indexer.py` | exclusive | 2 tests read the real `packages/auth`, which onboarding deletes, so `make verify` failed in an onboarded copy (scope 5); they now use the existing fixture repo |
 
 ## 3. Test list
 | Behavior / acceptance item | Test (file :: name) |
@@ -97,7 +101,7 @@ locked_files:
 - [x] **Step 2:** rewrite step of the onboarding plan; CHANGELOG reset with "Started from template <version>"
 - [x] **Step 3:** split eval questions; `datasets.py` reads both; reset product file; check-template min 2 shared — verify: `make eval-gate`
 - [x] **Step 4:** finish with `make index-context`, `make eval-accept`, `make verify`; print host steps
-- [ ] **Step 5:** copy test: `make onboard` with all 4 values, exit 0, no question
+- [x] **Step 5:** copy test: `make onboard` with all 4 values, exit 0, no question
 - [ ] **Step 6:** rewrite `docs/guide/new-project.md` (< 80 lines), README, CHANGELOG line
 
 ## 5. Rollback

@@ -12,7 +12,10 @@ from fixture_repo import create_fixture_repo
 
 class TestIndexer(unittest.TestCase):
     def setUp(self):
-        self.repo_root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+        # A fixture repository: the example domains of a template copy are gone after onboarding.
+        self.fixture = create_fixture_repo()
+        self.addCleanup(self.fixture.cleanup)
+        self.repo_root = self.fixture.name
 
     def test_extract_keywords(self):
         text = "This module implements `verifyToken(token)` and uses **Argon2id** password hashing."
@@ -31,7 +34,7 @@ class TestIndexer(unittest.TestCase):
         self.assertEqual(parsed["domain"], "packages/auth")
         self.assertEqual(parsed["parent"], "packages")
         self.assertGreater(len(parsed["chunks"]), 1)
-        self.assertTrue(any("Public API Contract" in s for s in parsed["section_titles"]))
+        self.assertTrue(any("Public Contract" in s for s in parsed["section_titles"]))
 
     def test_scanner_topological_map(self):
         scanner = RepositoryContextScanner(self.repo_root)

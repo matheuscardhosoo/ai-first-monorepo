@@ -106,13 +106,15 @@ class TemplateMapValidator(BaseAgenticValidator):
         self._check_shared_questions(paths, file_map)
 
     def _check_shared_questions(self, paths: List[str], file_map: template_sync.FileMap) -> None:
+        packages = template_sync.shared_packages(file_map, paths)
+        if not packages:
+            return
         try:
             questions = template_sync.parse_questions(self._read_json(SHARED_QUESTIONS_FILE))
         except (OSError, ValueError) as exc:
             self.add_violation(file=SHARED_QUESTIONS_FILE, message=f"{SHARED_QUESTIONS_FILE}: {exc}",
                                fix="Write the shared eval questions as a JSON list of question objects.")
             return
-        packages = template_sync.shared_packages(file_map, paths)
         for package, count in template_sync.shared_question_gaps(questions, packages):
             self.add_violation(
                 file=SHARED_QUESTIONS_FILE,

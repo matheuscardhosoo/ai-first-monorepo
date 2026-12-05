@@ -218,17 +218,24 @@ class OnboardCopyTest(unittest.TestCase):
         ).stdout.decode("utf-8")
         for rel in sorted({p for p in out.split("\0") if p}):
             src = os.path.join(REPO_ROOT, rel)
-            if not os.path.isfile(src) or os.path.islink(src):
-                continue
             dst = os.path.join(cls.pristine, rel)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copyfile(src, dst)
+            if os.path.islink(src):  # keep links as links, like a clone (.claude/skills)
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                os.symlink(os.readlink(src), dst)
+            elif os.path.isfile(src):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.copy2(src, dst)  # keeps the exec bit of scripts
         _git(cls.pristine, "init", "-q", "-b", "master")
         # No background gc or maintenance: it would repack objects while setUp copies the repository.
         _git(cls.pristine, "config", "gc.auto", "0")
         _git(cls.pristine, "config", "maintenance.auto", "false")
         _git(cls.pristine, "add", "-A")
         _git(cls.pristine, "-c", "user.email=t@example.com", "-c", "user.name=t", "commit", "-q", "-m", "copy")
+        # Like a repository made with the template button: an `origin` that holds `master`.
+        origin = os.path.join(os.path.realpath(cls._tmp.name), "origin.git")
+        _git(cls.pristine, "clone", "-q", "--bare", cls.pristine, origin)
+        _git(cls.pristine, "remote", "add", "origin", origin)
+        _git(cls.pristine, "fetch", "-q", "origin")
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -297,6 +304,40 @@ class OnboardCopyTest(unittest.TestCase):
         self.assertEqual(
             project["template"], {"repository": PROJECT["identity"]["repository"], "version": PROJECT["version"]}
         )
+
+    def test_full_onboarding_asks_nothing_and_ends_green(self) -> None:  # @B-004-6, @B-004-8
+        answers = {"NAME": "invoice-hub", "OWNER": "acme", "DESCRIPTION": "Invoices for small shops.", "PREFIX": "INV"}
+        result = self.run_onboard(answers, use_make=True)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 0, output[-4000:])
+        for hint in onboard.HINTS.values():  # no question asked
+            self.assertNotIn(hint, output)
+        self.assertIn("verify: all gates passed", output)
+        self.assertIn("branch protection", result.stdout)
+        # @B-004-6: no template repository link left, except links pinned to a template release.
+        template_repo = PROJECT["identity"]["repository"]
+        left = []
+        for top in ("README.md", "AGENTS.md", "docs"):
+            full = os.path.join(self.repo, top)
+            files = [full] if os.path.isfile(full) else [os.path.join(d, f) for d, _, fs in os.walk(full) for f in fs]
+            for path in files:
+                with open(path, encoding="utf-8", errors="replace") as f:
+                    for number, line in enumerate(f, 1):
+                        if template_repo in line and "/blob/v" not in line:
+                            left.append(f"{os.path.relpath(path, self.repo)}:{number}")
+        self.assertEqual(left, [])
+        with open(os.path.join(self.repo, "docs", "index.md"), encoding="utf-8") as f:
+            self.assertIn("https://github.com/acme/invoice-hub/blob/master/AGENTS.md", f.read())
+        with open(os.path.join(self.repo, ".github", "ISSUE_TEMPLATE", "agent-task.yml"), encoding="utf-8") as f:
+            self.assertIn('title: "INV-NN: "', f.read())
+        with open(os.path.join(self.repo, ".ai", "template-sync", "project.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["template"]["version"], PROJECT["version"])
+        with open(os.path.join(self.repo, "packages", "agent-evals", "expected.json"), encoding="utf-8") as f:
+            golden = json.load(f)
+        with open(os.path.join(self.repo, ".ai", "template-sync", "evals-shared.json"), encoding="utf-8") as f:
+            shared_ids = {q["item_id"] for q in json.load(f)}
+        self.assertGreater(len(shared_ids), 0)
+        self.assertEqual(set(golden), shared_ids)  # the golden ranks now hold the shared questions only
 
     def test_preview_changes_nothing(self) -> None:  # @B-004-5
         result = self.run_onboard({**ANSWERS, "PREVIEW": "1"}, use_make=True)
