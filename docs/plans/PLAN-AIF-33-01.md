@@ -3,10 +3,10 @@ plan_id: "PLAN-AIF-33-01"
 issue: "#53"
 epic_id: ""
 spec_id: ""
-status: "in_progress"
+status: "failed"
 agent_id: "claude-sonnet-5-5-nightly-aif-33"
 created_at: "2026-12-05T06:46:28Z"
-last_checkpoint: "2026-12-05T06:46:28Z"
+last_checkpoint: "2026-12-05T06:46:50Z"
 resume_count: 0
 fix_attempts: {}
 locked_files:
@@ -65,10 +65,11 @@ locked_files:
 `git stash`; set status failed.
 
 ## Checkpoint
-- Phase: plan (step 0 of 6)
-- Next: write failing tests (step 1)
+- Phase: plan, BLOCKED at lock acquisition (step 0 of 6)
+- Next: human decides whether to proceed without the lock registry, then resume at step 1 (failing tests)
 - Decisions: base is origin/aif-ready-batch (stacked on PR #55).
-- Failed approaches: none.
+- Failed approaches: `make lock-acquire PLAN=PLAN-AIF-33-01` -> origin unreachable for refs/ai-locks push (HTTP 403 via the cloud proxy; branch push works). implement-issue step 3.5 says stop. `make check-locks` passes (no collision).
 
 ## Run journal
 - 2026-12-05T06:46:28Z · implement-issue · plan · plan written · next: step 1
+- 2026-12-05T06:46:50Z · implement-issue · lock · lock-acquire failed (origin refs/ai-locks 403) · stopped; no code written · next: human decision
