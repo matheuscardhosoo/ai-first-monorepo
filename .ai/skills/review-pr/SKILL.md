@@ -39,7 +39,7 @@ A PR number/URL, or a local branch. Get the diff: `gh pr diff <n>` or `git diff 
 | 1 | blocker | packages/x/a.py:42 | ... | ... |
 ```
 
-### Finding fields (SPEC-003 2.2)
+### Finding fields
 Every row is also a JSON finding with these fields:
 - `id`: stable across rounds, `<file>:<rule>:<short-hash>`. `file`, `line`.
 - `category`: `correctness | security | tests | scope | architecture | reliability | docs`.

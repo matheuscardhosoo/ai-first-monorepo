@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Nightly work queue (SPEC-003 slice S3, @B-003-11, @B-003-12).
+"""Nightly work queue (@B-003-11, @B-003-12).
 
 Prints a JSON list, one entry per open issue with the `ready` label:
     {"issue", "id", "state", "branch", "base", "order", "reason"}
@@ -61,10 +61,19 @@ class Entry(TypedDict):
     reason: str
 
 
-_ID = re.compile(r"^\s*(AIF-\d+)\b")
-# "Depends on: #45 (AIF-29), #48." reads to the end of the sentence; "after #n" reads one ref.
-_DEP_LEAD = re.compile(r"\bdepends on:?\s*([^\n.]*)|\bafter\s+(#\d+|AIF-\d+)", re.IGNORECASE)
-_DEP_REF = re.compile(r"#(\d+)|(AIF-\d+)", re.IGNORECASE)
+def _issue_prefix() -> str:
+    """The issue key prefix of this repository: identity.issue_prefix in .ai/template-sync/project.json."""
+    path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "template-sync", "project.json")
+    with open(path, "r", encoding="utf-8") as handle:
+        return str(json.load(handle)["identity"]["issue_prefix"])
+
+
+ISSUE_PREFIX = _issue_prefix()
+_KEY = re.escape(ISSUE_PREFIX) + r"-\d+"
+_ID = re.compile(rf"^\s*({_KEY})\b")
+# "Depends on: #45 (<PREFIX>-29), #48." reads to the end of the sentence; "after #n" reads one ref.
+_DEP_LEAD = re.compile(rf"\bdepends on:?\s*([^\n.]*)|\bafter\s+(#\d+|{_KEY})", re.IGNORECASE)
+_DEP_REF = re.compile(rf"#(\d+)|({_KEY})", re.IGNORECASE)
 _BACKTICK = re.compile(r"`([^`\s]+)`")
 _PATHLIKE = re.compile(r"^[\w.-]*(?:/[\w.-]+)+$")
 # Bare names count only for root files; a bare `engine.py` is ambiguous and is skipped.
@@ -220,7 +229,7 @@ def build_queue(issues: Sequence[Mapping[str, object]], pulls: Sequence[Mapping[
         entries[number] = Entry(issue=number, id=ident, state=state, branch=branch,
                                 base=pr_base.get(branch, default_branch), order=None, reason=reason)
         files[number] = (plan.locked or paths_in_body(body)) - GENERATED_FILES
-        refs = [by_id.get(r) if r.startswith("AIF") else int(r[1:]) for r in dependencies(body)]
+        refs = [int(r[1:]) if r.startswith("#") else by_id.get(r) for r in dependencies(body)]
         deps[number] = [r for r in refs if r is not None and r in numbers and r != number]
 
     # Topological order among actionable issues: rank first, then dependencies, then issue number.

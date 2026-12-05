@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make unlock PLAN=<id> [FORCE=1]: clear a plan's locks in origin's registry (SPEC-AIF-12 section 4).
+"""make unlock PLAN=<id> [FORCE=1]: clear a plan's locks in origin's registry.
 
 1. Print the holder of every lock of the plan.
 2. A live lease (not past lease_until) needs --force (FORCE=1) and the plan id typed

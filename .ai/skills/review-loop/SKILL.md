@@ -5,7 +5,7 @@ description: Runs one issue's pull request through gate check, independent revie
 
 # Review loop (gate → review → score → fix)
 
-Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. Spec: `docs/specs/SPEC-003-nightly-implement-review-loop.md` sections 2.3–2.5. Behaviors @B-003-2, @B-003-3, @B-003-7.
+Read `.ai/skills/CONVENTIONS.md` and `.ai/skills/GITHUB.md` first. Behaviors @B-003-2, @B-003-3, @B-003-7.
 
 No agent decides the loop state or the verdict by judgment. Two scripts do:
 - `make review-score FINDINGS=<file>` → the verdict (`READY | FIX | NEEDS-HUMAN | FAILED`) and MRS.

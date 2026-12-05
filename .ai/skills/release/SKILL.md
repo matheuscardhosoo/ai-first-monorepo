@@ -41,7 +41,7 @@ Ask the human to confirm the version (options: proposed / other).
 1. Load `git-workflow`; branch `chore/release-<version>`.
 2. In `CHANGELOG.md` (Keep a Changelog format): move the `## [Unreleased]` items under `## [<version>] - <YYYY-MM-DD>`, merge in the collected lines, and leave an empty `## [Unreleased]`. Create the file if it does not exist.
 3. Set `version` in `.ai/template-sync/project.json` to `<version>` in the same PR (the template's latest release; products read it at each tag). If a package manifest holds the version (`pyproject.toml`, `package.json`), bump it too.
-4. If a shared change needs a product to edit a file it owns (a `starter` file in `.ai/template-sync/files.json`, such as `AGENTS.md`), add a `### Needs manual change` subsection to the version's section: 1 line per change, `` `<path>`: <what to change, in plain words> ``. Product updates list these lines in the proposal and never execute them (SPEC-004 2.3, "Release notes contract").
+4. If a shared change needs a product to edit a file it owns (a `starter` file in `.ai/template-sync/files.json`, such as `AGENTS.md`), add a `### Needs manual change` subsection to the version's section: 1 line per change, `` `<path>`: <what to change, in plain words> ``. Product updates list these lines in the proposal and never execute them.
 5. Open the PR with `pr-lifecycle`. Title: `chore(release): <version>`.
 
 ## 5. Draft release (after the changelog PR is merged)

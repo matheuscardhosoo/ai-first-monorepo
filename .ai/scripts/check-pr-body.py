@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PR body checker (AIF-27, behavior @B-003-10).
+PR body checker (behavior @B-003-10).
 
 Usage:
   check-pr-body.py <body.md>                      check one PR body against .ai/templates/06-pull-request.md

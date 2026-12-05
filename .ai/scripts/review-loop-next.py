@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Next step of the implement-review loop for one issue (SPEC-003 section 2.4, slice S4).
+Next step of the implement-review loop for one issue.
 
 Usage:
     review-loop-next.py --state <state.json>

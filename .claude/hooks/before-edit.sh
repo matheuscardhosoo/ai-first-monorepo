@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Claude Code PreToolUse hook (matcher: Edit|Write|MultiEdit). SPEC-AIF-12 F10.
+# Claude Code PreToolUse hook (matcher: Edit|Write|MultiEdit).
 # Reads the tool call JSON on stdin. Only paths under apps/ or packages/ are checked,
 # against origin's lock registry (cached in .ai/cache/ for at most 60 s):
 #   - locked by another plan  -> exit 2: the edit is denied, stderr names the holder.

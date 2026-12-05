@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""make agent-start ISSUE=<n>: one git worktree per plan (SPEC-AIF-12 section 1, slice S3).
+"""make agent-start ISSUE=<n>: one git worktree per plan.
 
 Steps 1-5 are all-or-nothing, and so is the setup that follows them:
   1. check_ready     the issue has the `ready` label

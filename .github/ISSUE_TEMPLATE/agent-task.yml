@@ -1,6 +1,6 @@
 name: Agent task
 description: A self-contained task an AI agent can implement end to end. Same sections as the write-issue skill.
-title: "AIF-XX: "
+title: "AIF-NN: "
 labels: ["ai-first"]
 body:
   - type: textarea

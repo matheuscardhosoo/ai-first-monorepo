@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Release precondition (`make release-check`, not part of `make verify`). SPEC-004 @B-004-2.
+Release precondition (`make release-check`, not part of `make verify`). Behavior @B-004-2.
 
 Passes only when every workflow run for the current origin/master HEAD commit is completed with
 conclusion `success` (at least 1 run must exist) and `make check-template` passes. Runs of older

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """make lock-adopt [DRY_RUN=1]: give in_progress plans on origin's branches their registry locks once.
 
-SPEC-AIF-12 section 6 (M2), slice S6. Plans that were in progress before the
+Plans that were in progress before the
 remote-ref registry went live hold no registry lock, so check-locks reports
 drift (F7). This script reads every `docs/plans/PLAN-*.md` on every branch of
 `git ls-remote origin 'refs/heads/*'` and, for each plan with
