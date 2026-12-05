@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """make agent-finish PLAN=<id> [STATUS=completed|failed] [FORCE=1] (SPEC-AIF-12 section 1, F5).
 
-1. Refuse a dirty worktree, or a branch with commits that are not on origin.
+1. Refuse a dirty worktree, or a branch with commits that are not on origin. A branch that
+   origin deleted (GitHub auto-delete) passes when it is merged; step 2 then pushes nothing.
 2. Set the plan's `status` (default `completed`). When it changes, commit the change and
    push it with an explicit refspec to the plan's own branch.
    Run it before the merge so the status lands in the squash commit. After a squash
@@ -86,18 +87,27 @@ def finish(repo: str, plan: str, *, status: str = "completed", force: bool = Fal
     if _git(wt, ["status", "--porcelain"]).stdout.strip():
         return fail(f"{wt} has uncommitted changes; commit or stash them. Worktree kept.", 1)
     fetched = _git(wt, ["fetch", "--quiet", remote, branch])
-    if fetched.returncode != 0:
-        return fail(f"branch {branch} is not on {remote} (push it first). Worktree kept.", 1)
-    ahead = _git(wt, ["rev-list", "--count", "FETCH_HEAD..HEAD"]).stdout.strip()
-    if ahead != "0":
-        return fail(f"{ahead or '?'} commit(s) on {branch} are not pushed. Worktree kept.", 1)
+    branch_gone = fetched.returncode != 0
+    if branch_gone:
+        # GitHub deletes the head branch after a merge (AIF-36): merged work counts as pushed.
+        _git(wt, ["fetch", "--quiet", remote, "master"])
+        on_master = _git(wt, ["merge-base", "--is-ancestor", "HEAD", f"{remote}/master"]).returncode == 0
+        if not (on_master or pr_merged(branch)):
+            return fail(f"branch {branch} is not on {remote} (push it first). Worktree kept.", 1)
+    else:
+        ahead = _git(wt, ["rev-list", "--count", "FETCH_HEAD..HEAD"]).stdout.strip()
+        if ahead != "0":
+            return fail(f"{ahead or '?'} commit(s) on {branch} are not pushed. Worktree kept.", 1)
 
-    # 2. Plan status: commit and push the change to the plan's own branch.
+    # 2. Plan status: commit and push the change to the plan's own branch. A merged branch
+    #    that origin deleted gets no push: that would re-create it, and master has the plan.
     plan_rel = os.path.join("docs", "plans", f"{plan}.md")
     plan_path = os.path.join(wt, plan_rel)
     with open(plan_path, encoding="utf-8") as f:
         text = f.read()
-    if _frontmatter_value(text, "status") != status:
+    if branch_gone:
+        say(f"{branch} is merged and deleted on {remote}: plan status not pushed")
+    elif _frontmatter_value(text, "status") != status:
         text = re.sub(r"^status:.*$", f'status: "{status}"', text, count=1, flags=re.MULTILINE)
         with open(plan_path, "w", encoding="utf-8") as f:
             f.write(text)
