@@ -1,4 +1,4 @@
-"""Tests for the optional CodeGraph layer (AIF-08): Makefile targets, MCP entry, .gitignore.
+"""Tests for the optional CodeGraph layer: Makefile targets, MCP entry, .gitignore.
 
 The codegraph CLI is never required. Tests either strip it from PATH or put a stub
 `codegraph` script first on PATH that records its arguments and prints canned output.

@@ -1,6 +1,6 @@
 # Nightly run — scheduled-task settings
 
-The nightly run implements and reviews open `ready` issues while no human is around. All the process lives in the repo skill `.ai/skills/nightly-run/SKILL.md`. The scheduled task only points to it. Spec: `docs/specs/SPEC-003-nightly-implement-review-loop.md` (sections 2.1, 2.4, slice S5). Behavior @B-003-1.
+The nightly run implements and reviews open `ready` issues while no human is around. All the process lives in the repo skill `.ai/skills/nightly-run/SKILL.md`. The scheduled task only points to it. Behavior @B-003-1.
 
 ## Settings
 
@@ -30,7 +30,7 @@ Every sub-agent runs on Sonnet or a stronger model. Never a smaller one.
 
 ## Replace the old instruction (human only)
 
-The scheduled task in use before SPEC-003 holds the whole process (about 1,000 words). After the PR that adds this file merges:
+The scheduled task in use before the nightly-run skill holds the whole process (about 1,000 words). After the PR that adds this file merges:
 
 1. Open the scheduled task in Claude Code (claude.ai → Code → Routines, or `/schedule` in a session).
 2. Check the schedule, model and environment against the table above.

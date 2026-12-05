@@ -1,7 +1,7 @@
 """Tests for the release readiness decision in .ai/scripts/template_sync.py (stdlib unittest only).
 
 Behavior @B-004-2: a release is drafted only from a green master. The decision reads only the
-workflow runs of the origin/master HEAD commit (SPEC-004 section 4, "release-check reads an old green run").
+workflow runs of the origin/master HEAD commit (failure mode "release-check reads an old green run").
 """
 
 import importlib.util

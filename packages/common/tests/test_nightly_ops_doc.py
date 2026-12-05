@@ -1,4 +1,4 @@
-"""Doc tests for the nightly run (SPEC-003 slice S5, @B-003-1, @B-003-12).
+"""Doc tests for the nightly run (@B-003-1, @B-003-12).
 
 Reads `docs/ops/nightly.md` (the scheduled-task instruction) and
 `.ai/skills/nightly-run/SKILL.md` (the orchestrator). stdlib unittest only.

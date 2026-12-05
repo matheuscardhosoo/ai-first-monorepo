@@ -58,7 +58,6 @@ These are true today. Remove an item when it is fixed.
 - [ ] The example domains (`apps/web`, `apps/api-gateway`, `packages/auth`, `packages/database`) contain only rules, no code. They show the shape, not a working product.
 - [ ] The CI healer workflow (`.github/workflows/agent-ci-healer.yml`) is a placeholder. It only runs by hand and does not call an agent yet.
 - [ ] Locks in plan files only protect agents on the same branch. Agents on other branches need `make lock-acquire` to see each other.
-- [ ] The night run lives outside the repository until [EPIC-003](../epics/EPIC-003-nightly-implement-review-loop.md) is done.
 
 ## After the review
 

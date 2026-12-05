@@ -1,6 +1,6 @@
 """Tests for .ai/scripts/review-calibration.py (stdlib unittest only, no network).
 
-SPEC-003 section 2.6 and slice S6 (AIF-32). GitHub reads are injected through a fake reader.
+GitHub reads are injected through a fake reader.
 """
 
 import importlib.util
@@ -275,8 +275,8 @@ class ReportTests(unittest.TestCase):
 
     def test_write_report_path(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
-            path = rc.write_report("hello\n", tmp, "2026-12-04")
-            self.assertEqual(os.path.basename(path), "EVAL-2026-12-04-review-loop.md")
+            path = rc.write_report("hello\n", tmp, "2031-01-02")
+            self.assertEqual(os.path.basename(path), "EVAL-2031-01-02-review-loop.md")
             with open(path, encoding="utf-8") as fh:
                 self.assertEqual(fh.read(), "hello\n")
 

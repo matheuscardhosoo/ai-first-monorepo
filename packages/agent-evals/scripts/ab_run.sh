@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One real-agent A/B run (AIF-10). Costs money: `make eval-agents` gates it behind CONFIRM=1.
+# One real-agent A/B run. Costs money: `make eval-agents` gates it behind CONFIRM=1.
 #
 # Usage: ab_run.sh <arm> <task_id> <run_n>
 #   arm: none | router | router+codegraph

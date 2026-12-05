@@ -1,4 +1,4 @@
-"""Real-agent A/B harness: plan, spend gate, run loop and report (AIF-10).
+"""Real-agent A/B harness: plan, spend gate, run loop and report.
 
 `make eval-agents` calls `run`. Without --confirm it prints the run plan and the
 maximum spend and exits 0 without running anything. With --confirm it calls
@@ -228,7 +228,7 @@ def _words(value: Optional[str], default: str = "") -> List[str]:
 def _parser() -> argparse.ArgumentParser:
     today = datetime.date.today().isoformat()
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
-    p = argparse.ArgumentParser(description="Real-agent A/B harness (AIF-10).")
+    p = argparse.ArgumentParser(description="Real-agent A/B harness.")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("run", "report"):
         s = sub.add_parser(name)

@@ -307,7 +307,7 @@ class RegistryCheckTest(unittest.TestCase):
 
 
 class OverlapCheckTest(unittest.TestCase):
-    """AIF-24: directory, domain and public-contract overlaps between local plans; shared-read warning."""
+    """Directory, domain and public-contract overlaps between local plans; shared-read warning."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -382,7 +382,7 @@ class OverlapCheckTest(unittest.TestCase):
 
 
 class DiffCheckTest(unittest.TestCase):
-    """check-locks --diff BASE: branch-diff paths locked by another plan fail (SPEC-AIF-12 F6)."""
+    """check-locks --diff BASE: branch-diff paths locked by another plan fail."""
 
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()

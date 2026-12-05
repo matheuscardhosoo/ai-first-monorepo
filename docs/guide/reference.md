@@ -47,8 +47,8 @@ Run every command from the repository root. `make help` prints the same list.
 
 | Command | What it does |
 |---|---|
-| `make lock-acquire PLAN=PLAN-AIF-21-01` | Writes the plan's file locks to GitHub (`refs/ai-locks/*`), so agents on other branches see them. |
-| `make lock-release PLAN=PLAN-AIF-21-01` | Removes those locks when the plan is done or abandoned. |
+| `make lock-acquire PLAN=PLAN-AIF-NN-01` | Writes the plan's file locks to GitHub (`refs/ai-locks/*`), so agents on other branches see them. |
+| `make lock-release PLAN=PLAN-AIF-NN-01` | Removes those locks when the plan is done or abandoned. |
 | `make locks` | Lists every lock in the registry, with its owner and whether its lease is live or expired. |
 | `make unlock PLAN=<id>` | Human only: removes a plan's locks by hand. A live lock needs `FORCE=1` and the plan id typed in. |
 | `make agent-heartbeat` | Renews the lease of every lock of the current plan (`AI_PLAN_ID`). |

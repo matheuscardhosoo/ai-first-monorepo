@@ -42,4 +42,4 @@ This prints a `claude mcp add --scope local ...` command and JSON for Cursor, Ge
 | `codegraph explore "<question>"` | Returns line-numbered source for the symbols involved. Trust it; do not re-grep. |
 | `codegraph impact <symbol>` / `codegraph callers <symbol>` | Shows who depends on a symbol. |
 
-Default: off. Turn it on by default only after the AIF-10 A/B run (`ARMS="none router router+codegraph"`) shows a measured win.
+Default: off. Turn it on by default only after a real-agent A/B run (`ARMS="none router router+codegraph"`) shows a measured win.
