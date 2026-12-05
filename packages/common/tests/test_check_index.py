@@ -110,6 +110,13 @@ class CheckIndexTest(unittest.TestCase):
         code, payload = self.run_check()
         self.assertEqual((code, payload["violations"]), (0, []))
 
+    def test_claude_worktrees_dir_ignored_without_git_file(self):
+        worktree = os.path.join(".claude", "worktrees", "half-made")
+        os.makedirs(self.path(worktree))
+        self.write(os.path.join(worktree, "AGENTS.md"), AGENTS_MD)
+        code, payload = self.run_check()
+        self.assertEqual((code, payload["violations"]), (0, []))
+
 
 if __name__ == "__main__":
     unittest.main()
