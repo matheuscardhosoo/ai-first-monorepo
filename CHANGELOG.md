@@ -39,3 +39,4 @@ All notable changes to this repo are listed here. Format: [Keep a Changelog](htt
 - AIF-19: The boundary check ignores path strings in `packages/common` (#23).
 - AIF-20: context-router tests run against a fixture repo (#22).
 - AIF-34: `make index-context`, the index sync, the watcher and `make check-index` share one rule that skips `AGENTS.md` files in nested checkouts and `.claude/worktrees/` (#58).
+- AIF-35: Rebuilding the index leaves `INDEX.json` and `MAP.md` untouched when only `generated_at` would change, so `make verify` keeps the tree clean (#60).

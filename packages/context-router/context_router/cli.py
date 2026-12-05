@@ -79,7 +79,11 @@ def main(args: Optional[list] = None):
         print("Scanning repository and rebuilding context index...")
         res = build_index(repo_root=parsed.root)
         print(f"Indexed {res['domains_indexed']} domains and {res['chunks_indexed']} sections in {res['duration_ms']}ms.")
-        print(f"Topological artifacts created:\n  - {res['artifacts_generated']['index_json']}\n  - {res['artifacts_generated']['map_md']}")
+        written = res["artifacts_generated"]
+        if written:
+            print("Topological artifacts written:\n" + "\n".join(f"  - {path}" for path in written.values()))
+        else:
+            print("Topological artifacts unchanged: INDEX.json and MAP.md already match.")
 
     elif parsed.command == "sync":
         res = sync_index(repo_root=parsed.root, force=parsed.force)

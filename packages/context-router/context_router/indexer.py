@@ -463,8 +463,44 @@ def scan_session_artifacts(
     return artifacts
 
 
+VOLATILE_INDEX_KEYS = ("generated_at",)
+
+
+def _read_text(path: str) -> Optional[str]:
+    """Return the file's text, or None when it is missing or unreadable."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return None
+
+
+def _read_json(path: str) -> Optional[Dict[str, Any]]:
+    """Return the parsed JSON object, or None when it is missing or not a JSON object."""
+    text = _read_text(path)
+    if text is None:
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _without_volatile(data: Dict[str, Any]) -> Dict[str, Any]:
+    return {key: value for key, value in data.items() if key not in VOLATILE_INDEX_KEYS}
+
+
 class RepositoryContextScanner:
     """Scans monorepo for AGENTS.md files, constructs topological map and chunks."""
+
+    @staticmethod
+    def index_unchanged(old: Optional[Dict[str, Any]], new: Dict[str, Any]) -> bool:
+        """True when two INDEX.json objects differ at most in `generated_at`.
+
+        The one rule for "the index is the same": `write_artifacts` and `make check-index` both use it.
+        """
+        return isinstance(old, dict) and _without_volatile(old) == _without_volatile(new)
 
     def __init__(self, repo_root: str):
         self.repo_root = os.path.abspath(repo_root)
@@ -587,20 +623,27 @@ class RepositoryContextScanner:
         return "\n".join(lines)
 
     def write_artifacts(self, scanned_files: List[Dict[str, Any]]) -> Dict[str, str]:
-        """Generate and save INDEX.json and MAP.md at the repo root."""
+        """Generate and save INDEX.json and MAP.md at the repo root.
+
+        A file is written only when its content changes. A new `generated_at` alone
+        is not a change, so a rebuild with the same AGENTS.md files leaves the tree clean.
+        Returns the paths written, keyed `index_json` and `map_md`; empty when nothing changed.
+        """
         index_data = self.build_topological_map(scanned_files)
         map_md = self.render_markdown_map(index_data)
 
         index_json_path = os.path.join(self.repo_root, "INDEX.json")
         map_md_path = os.path.join(self.repo_root, "MAP.md")
+        written: Dict[str, str] = {}
 
-        with open(index_json_path, "w", encoding="utf-8") as f:
-            json.dump(index_data, f, indent=2)
+        if not self.index_unchanged(_read_json(index_json_path), index_data):
+            with open(index_json_path, "w", encoding="utf-8") as f:
+                json.dump(index_data, f, indent=2)
+            written["index_json"] = index_json_path
 
-        with open(map_md_path, "w", encoding="utf-8") as f:
-            f.write(map_md)
+        if _read_text(map_md_path) != map_md:
+            with open(map_md_path, "w", encoding="utf-8") as f:
+                f.write(map_md)
+            written["map_md"] = map_md_path
 
-        return {
-            "index_json": index_json_path,
-            "map_md": map_md_path,
-        }
+        return written
